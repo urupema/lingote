@@ -12,7 +12,12 @@
     Eclipse Foundation. All other trademarks are the property of their respective owners.
 
 -->
-# Sonatype Nexus Repository Open Source Codebase 
+# Lingote
+
+Lingote is a community fork of the **Open Source Software (OSS) edition** of
+[Sonatype Nexus Repository](https://github.com/sonatype/nexus-public). This
+fork is based on upstream release `3.76.1-01` and retains the upstream OSS
+codebase and its applicable notices and license terms.
 
 ## Downloadable Bundles
 

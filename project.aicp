@@ -1,0 +1,6 @@
+@aicp v=semver:0.3.0 id=lingote kind=application summary="Fork OSS do Sonatype Nexus Repository com nome de projeto Lingote"
+@stack lang=set[enum]:[java,javascript] runtime=set[enum]:[jvm,node] infra=set[enum]:[maven,yarn] package=list[path]:[pom.xml,package.json] lock=list[path]:[yarn.lock]
+@agent read=list[atom]:[@aicp,@stack,@mod,@surface,@resolver,@inv,@task] verify=bool:false update_on_arch_change=bool:true max_context_ratio=float:0.05 mode=guided
+@avoid paths=list[glob]:[**/target/**,**/node_modules/**,**/build/**]
+@mod nexus-repository kind=core owns=set[id]:[repository,build,ui,plugins] entry=list[path]:[pom.xml,README.md] risk=set[enum]:[upstream-fork,license] test=list[path]:[] evidence=list[path]:[pom.xml,package.json,README.md]
+@note The project identity and OSS fork relationship are documented in README.md; implementation remains the upstream Nexus OSS codebase.
