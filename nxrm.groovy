@@ -69,7 +69,7 @@ MAVEN_BUILD_CACHE_VERSION = "1.2.0"
 
 env = System.getenv()
 changedProjects = [] as Set
-ignoredProjects = [':nexus-buildsupport-scripts'] // always ignore these projects
+ignoredProjects = [':lingote-buildsupport-scripts'] // always ignore these projects
 cliOptions = null
 positionalOptions = null
 buildLog = new File("build.log")
@@ -408,7 +408,7 @@ Examples:
   ./nxrm.groovy -e                  Re-run the assembly extraction. This is for if you nuke your 'target/' folder and want to start your NXRM clean.
                                     Same as ./nxrm.groovy --extract
   ./nxrm.groovy clean package       Maven goals and phases can be passed in directly. Otherwise will default to 'clean install' for full build and 'install' for incremental.
-  ./nxrm.groovy -x -rf :nexus-main  Due to a limitation in the Groovy CliBuilder, any positional parameters you wish to pass into the maven build or run commands need to be after the '-x' parameter, and be last.
+  ./nxrm.groovy -x -rf :lingote-main  Due to a limitation in the Groovy CliBuilder, any positional parameters you wish to pass into the maven build or run commands need to be after the '-x' parameter, and be last.
   ./nxrm.groovy -x -U               Example usage to force Maven snapshot updates.
   ./nxrm.groovy --geb               Enables Geb in your IDE. See https://docs.sonatype.com/display/Nexus/Nexus+Repository+Manager+Developer+Onboarding#NexusRepositoryManagerDeveloperOnboarding-TestingWithGeb
   ./nxrm.groovy target-overwrite 
@@ -877,7 +877,7 @@ def runDeploy() {
 }
 
 def deploy() {
-  extract("./assemblies/nexus-base-template/target/", "nexus-base-template-*.zip")
+  extract("./assemblies/lingote-base-template/target/", "lingote-base-template-*.zip")
   extract("./private/assemblies/distributions/nexus-oss/target/", "nexus-*-bundle.zip")
   extract("./private/assemblies/distributions/nexus-pro/target/", "nexus-professional-*-bundle.zip")
 
@@ -1104,7 +1104,7 @@ def runNxrm() {
       run("nexus-professional-")
       break
     case "base":
-      run("nexus-base-template-")
+      run("lingote-base-template-")
       break
     default:
       error("Usage: ./nxrm.groovy -r { base | oss | pro } [nexus-options]")
@@ -1121,7 +1121,7 @@ def geb() {
 def sass() {
   info('Compiling Sass files')
 
-  mvnw('clean install -Pdriver -Dmode=build -pl :nexus-rapture')
+  mvnw('clean install -Pdriver -Dmode=build -pl :lingote-rapture')
 }
 
 /**

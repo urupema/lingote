@@ -19,12 +19,12 @@
 
   <parent>
     <groupId>org.sonatype.nexus</groupId>
-    <artifactId>nexus-parent</artifactId>
+    <artifactId>lingote-parent</artifactId>
     <version>3.76.1-01</version>
   </parent>
 
   <groupId>org.sonatype.nexus.testsuite</groupId>
-  <artifactId>nexus-testsuite</artifactId>
+  <artifactId>lingote-testsuite</artifactId>
   <name>${project.groupId}:${project.artifactId}</name>
   <packaging>pom</packaging>
 
@@ -35,12 +35,12 @@
   </properties>
 
   <modules>
-    <module>nexus-docker-testsupport</module>
-    <module>nexus-repository-testsupport</module>
-    <module>nexus-repository-content-testsupport</module>
-    <module>nexus-content-suite</module>
-    <module>nexus-it-suite</module>
-    <module>nexus-it-suite-data</module>
+    <module>lingote-docker-testsupport</module>
+    <module>lingote-repository-testsupport</module>
+    <module>lingote-repository-content-testsupport</module>
+    <module>lingote-content-suite</module>
+    <module>lingote-it-suite</module>
+    <module>lingote-it-suite-data</module>
   </modules>
 
   <dependencyManagement>
@@ -50,7 +50,7 @@
 
       <dependency>
         <groupId>org.sonatype.nexus.plugins</groupId>
-        <artifactId>nexus-plugins</artifactId>
+        <artifactId>lingote-plugins</artifactId>
         <type>pom</type>
         <version>${project.version}</version>
         <scope>import</scope>
@@ -58,43 +58,43 @@
 
       <dependency>
         <groupId>org.sonatype.nexus.testsuite</groupId>
-        <artifactId>nexus-docker-testsupport</artifactId>
+        <artifactId>lingote-docker-testsupport</artifactId>
         <version>${project.version}</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus.testsuite</groupId>
-        <artifactId>nexus-repository-testsupport</artifactId>
+        <artifactId>lingote-repository-testsupport</artifactId>
         <version>${project.version}</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus.testsuite</groupId>
-        <artifactId>nexus-repository-content-testsupport</artifactId>
+        <artifactId>lingote-repository-content-testsupport</artifactId>
         <version>${project.version}</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus.testsuite</groupId>
-        <artifactId>nexus-content-suite</artifactId>
+        <artifactId>lingote-content-suite</artifactId>
         <version>${project.version}</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus.testsuite</groupId>
-        <artifactId>nexus-it-suite</artifactId>
+        <artifactId>lingote-it-suite</artifactId>
         <version>${project.version}</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus.testsuite</groupId>
-        <artifactId>nexus-it-suite-data</artifactId>
+        <artifactId>lingote-it-suite-data</artifactId>
         <version>${project.version}</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus.assemblies</groupId>
-        <artifactId>nexus-base-template</artifactId>
+        <artifactId>lingote-base-template</artifactId>
         <version>${project.version}</version>
         <type>zip</type>
       </dependency>

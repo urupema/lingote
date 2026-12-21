@@ -25,14 +25,14 @@
   </parent>
 
   <groupId>org.sonatype.nexus</groupId>
-  <artifactId>nexus-parent</artifactId>
+  <artifactId>lingote-parent</artifactId>
   <name>${project.groupId}:${project.artifactId}</name>
   <packaging>pom</packaging>
 
   <version>3.76.1-01</version>
 
   <inceptionYear>2008</inceptionYear>
-  <url>http://nexus.sonatype.org/</url>
+  <url>https://github.com/urupema/lingote</url>
 
   <licenses>
     <license>
@@ -47,9 +47,9 @@
   </issueManagement>
 
   <scm>
-    <connection>scm:git:git://github.com/sonatype/nexus-public.git</connection>
-    <developerConnection>scm:git:git@github.com:sonatype/nexus-public.git</developerConnection>
-    <url>https://github.com/sonatype/nexus-public</url>
+    <connection>scm:git:https://github.com/urupema/lingote.git</connection>
+    <developerConnection>scm:git:ssh://git@github.com/urupema/lingote.git</developerConnection>
+    <url>https://github.com/urupema/lingote</url>
   </scm>
 
   <prerequisites>
@@ -150,201 +150,103 @@
 
       <dependency>
         <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-audit</artifactId>
+        <artifactId>lingote-audit</artifactId>
         <version>3.76.1-01</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-base</artifactId>
+        <artifactId>lingote-base</artifactId>
         <version>3.76.1-01</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-blobstore</artifactId>
+        <artifactId>lingote-blobstore</artifactId>
         <version>3.76.1-01</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-blobstore-api</artifactId>
+        <artifactId>lingote-blobstore-api</artifactId>
         <version>3.76.1-01</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-blobstore-file</artifactId>
+        <artifactId>lingote-blobstore-file</artifactId>
         <version>3.76.1-01</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-bootstrap</artifactId>
+        <artifactId>lingote-bootstrap</artifactId>
         <version>3.76.1-01</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-capability</artifactId>
+        <artifactId>lingote-capability</artifactId>
         <version>3.76.1-01</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-cleanup</artifactId>
+        <artifactId>lingote-cleanup</artifactId>
         <version>3.76.1-01</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-cleanup-config</artifactId>
+        <artifactId>lingote-cleanup-config</artifactId>
         <version>3.76.1-01</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-commands</artifactId>
+        <artifactId>lingote-commands</artifactId>
         <version>3.76.1-01</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-common</artifactId>
+        <artifactId>lingote-common</artifactId>
         <version>3.76.1-01</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-core</artifactId>
+        <artifactId>lingote-core</artifactId>
         <version>3.76.1-01</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-crypto</artifactId>
+        <artifactId>lingote-crypto</artifactId>
         <version>3.76.1-01</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-datastore</artifactId>
+        <artifactId>lingote-datastore</artifactId>
         <version>3.76.1-01</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-datastore-api</artifactId>
+        <artifactId>lingote-datastore-api</artifactId>
         <version>3.76.1-01</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-datastore-mybatis</artifactId>
+        <artifactId>lingote-datastore-mybatis</artifactId>
         <version>3.76.1-01</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-datastore-mybatis</artifactId>
-        <version>3.76.1-01</version>
-        <classifier>features</classifier>
-        <type>xml</type>
-      </dependency>
-
-      <dependency>
-        <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-distributed-event-service-api</artifactId>
-        <version>3.76.1-01</version>
-      </dependency>
-
-      <dependency>
-        <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-cache</artifactId>
-        <version>3.76.1-01</version>
-      </dependency>
-
-      <dependency>
-        <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-elasticsearch</artifactId>
-        <version>3.76.1-01</version>
-      </dependency>
-
-      <dependency>
-        <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-email</artifactId>
-        <version>3.76.1-01</version>
-      </dependency>
-
-      <dependency>
-        <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-extdirect</artifactId>
-        <version>3.76.1-01</version>
-      </dependency>
-
-      <dependency>
-        <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-extender</artifactId>
-        <version>3.76.1-01</version>
-      </dependency>
-
-      <dependency>
-        <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-features</artifactId>
-        <version>3.76.1-01</version>
-      </dependency>
-
-      <dependency>
-        <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-httpclient</artifactId>
-        <version>3.76.1-01</version>
-      </dependency>
-
-      <dependency>
-        <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-jmx</artifactId>
-        <version>3.76.1-01</version>
-      </dependency>
-
-      <dependency>
-        <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-scheduling</artifactId>
-        <version>3.76.1-01</version>
-      </dependency>
-
-      <dependency>
-        <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-formfields</artifactId>
-        <version>3.76.1-01</version>
-      </dependency>
-
-      <dependency>
-        <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-guice-servlet</artifactId>
-        <version>3.76.1-01</version>
-      </dependency>
-
-      <dependency>
-        <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-main</artifactId>
-        <version>3.76.1-01</version>
-      </dependency>
-
-      <dependency>
-        <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-mime</artifactId>
-        <version>3.76.1-01</version>
-      </dependency>
-
-      <dependency>
-        <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-oss-edition</artifactId>
-        <version>3.76.1-01</version>
-      </dependency>
-
-      <dependency>
-        <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-oss-edition</artifactId>
+        <artifactId>lingote-datastore-mybatis</artifactId>
         <version>3.76.1-01</version>
         <classifier>features</classifier>
         <type>xml</type>
@@ -352,170 +254,268 @@
 
       <dependency>
         <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-pax-logging</artifactId>
+        <artifactId>lingote-distributed-event-service-api</artifactId>
         <version>3.76.1-01</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-plugin-api</artifactId>
+        <artifactId>lingote-cache</artifactId>
         <version>3.76.1-01</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-quartz</artifactId>
+        <artifactId>lingote-elasticsearch</artifactId>
         <version>3.76.1-01</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-rapture</artifactId>
+        <artifactId>lingote-email</artifactId>
         <version>3.76.1-01</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-rapture</artifactId>
+        <artifactId>lingote-extdirect</artifactId>
+        <version>3.76.1-01</version>
+      </dependency>
+
+      <dependency>
+        <groupId>org.sonatype.nexus</groupId>
+        <artifactId>lingote-extender</artifactId>
+        <version>3.76.1-01</version>
+      </dependency>
+
+      <dependency>
+        <groupId>org.sonatype.nexus</groupId>
+        <artifactId>lingote-features</artifactId>
+        <version>3.76.1-01</version>
+      </dependency>
+
+      <dependency>
+        <groupId>org.sonatype.nexus</groupId>
+        <artifactId>lingote-httpclient</artifactId>
+        <version>3.76.1-01</version>
+      </dependency>
+
+      <dependency>
+        <groupId>org.sonatype.nexus</groupId>
+        <artifactId>lingote-jmx</artifactId>
+        <version>3.76.1-01</version>
+      </dependency>
+
+      <dependency>
+        <groupId>org.sonatype.nexus</groupId>
+        <artifactId>lingote-scheduling</artifactId>
+        <version>3.76.1-01</version>
+      </dependency>
+
+      <dependency>
+        <groupId>org.sonatype.nexus</groupId>
+        <artifactId>lingote-formfields</artifactId>
+        <version>3.76.1-01</version>
+      </dependency>
+
+      <dependency>
+        <groupId>org.sonatype.nexus</groupId>
+        <artifactId>lingote-guice-servlet</artifactId>
+        <version>3.76.1-01</version>
+      </dependency>
+
+      <dependency>
+        <groupId>org.sonatype.nexus</groupId>
+        <artifactId>lingote-main</artifactId>
+        <version>3.76.1-01</version>
+      </dependency>
+
+      <dependency>
+        <groupId>org.sonatype.nexus</groupId>
+        <artifactId>lingote-mime</artifactId>
+        <version>3.76.1-01</version>
+      </dependency>
+
+      <dependency>
+        <groupId>org.sonatype.nexus</groupId>
+        <artifactId>lingote-oss-edition</artifactId>
+        <version>3.76.1-01</version>
+      </dependency>
+
+      <dependency>
+        <groupId>org.sonatype.nexus</groupId>
+        <artifactId>lingote-oss-edition</artifactId>
+        <version>3.76.1-01</version>
+        <classifier>features</classifier>
+        <type>xml</type>
+      </dependency>
+
+      <dependency>
+        <groupId>org.sonatype.nexus</groupId>
+        <artifactId>lingote-pax-logging</artifactId>
+        <version>3.76.1-01</version>
+      </dependency>
+
+      <dependency>
+        <groupId>org.sonatype.nexus</groupId>
+        <artifactId>lingote-plugin-api</artifactId>
+        <version>3.76.1-01</version>
+      </dependency>
+
+      <dependency>
+        <groupId>org.sonatype.nexus</groupId>
+        <artifactId>lingote-quartz</artifactId>
+        <version>3.76.1-01</version>
+      </dependency>
+
+      <dependency>
+        <groupId>org.sonatype.nexus</groupId>
+        <artifactId>lingote-rapture</artifactId>
+        <version>3.76.1-01</version>
+      </dependency>
+
+      <dependency>
+        <groupId>org.sonatype.nexus</groupId>
+        <artifactId>lingote-rapture</artifactId>
         <version>3.76.1-01</version>
         <classifier>sources</classifier>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-repository-config</artifactId>
+        <artifactId>lingote-repository-config</artifactId>
         <version>3.76.1-01</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-repository-content</artifactId>
+        <artifactId>lingote-repository-content</artifactId>
         <version>3.76.1-01</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-repository-services</artifactId>
+        <artifactId>lingote-repository-services</artifactId>
         <version>3.76.1-01</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-repository-view</artifactId>
+        <artifactId>lingote-repository-view</artifactId>
         <version>3.76.1-01</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-rest</artifactId>
+        <artifactId>lingote-rest</artifactId>
         <version>3.76.1-01</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-rest-client</artifactId>
+        <artifactId>lingote-rest-client</artifactId>
         <version>3.76.1-01</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-rest-jackson2</artifactId>
+        <artifactId>lingote-rest-jackson2</artifactId>
         <version>3.76.1-01</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-script</artifactId>
+        <artifactId>lingote-script</artifactId>
         <version>3.76.1-01</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-security</artifactId>
+        <artifactId>lingote-security</artifactId>
         <version>3.76.1-01</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-selector</artifactId>
+        <artifactId>lingote-selector</artifactId>
         <version>3.76.1-01</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-servlet</artifactId>
+        <artifactId>lingote-servlet</artifactId>
         <version>3.76.1-01</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-siesta</artifactId>
+        <artifactId>lingote-siesta</artifactId>
         <version>3.76.1-01</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-ssl</artifactId>
+        <artifactId>lingote-ssl</artifactId>
         <version>3.76.1-01</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-supportzip-api</artifactId>
+        <artifactId>lingote-supportzip-api</artifactId>
         <version>3.76.1-01</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-swagger</artifactId>
+        <artifactId>lingote-swagger</artifactId>
         <version>3.76.1-01</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-task-logging</artifactId>
+        <artifactId>lingote-task-logging</artifactId>
         <version>3.76.1-01</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-thread</artifactId>
+        <artifactId>lingote-thread</artifactId>
         <version>3.76.1-01</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-transaction</artifactId>
+        <artifactId>lingote-transaction</artifactId>
         <version>3.76.1-01</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-ui-plugin</artifactId>
+        <artifactId>lingote-ui-plugin</artifactId>
         <version>3.76.1-01</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-upgrade</artifactId>
+        <artifactId>lingote-upgrade</artifactId>
         <version>3.76.1-01</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-validation</artifactId>
+        <artifactId>lingote-validation</artifactId>
         <version>3.76.1-01</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-webhooks</artifactId>
+        <artifactId>lingote-webhooks</artifactId>
         <version>3.76.1-01</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-webresources-api</artifactId>
+        <artifactId>lingote-webresources-api</artifactId>
         <version>3.76.1-01</version>
       </dependency>
 
@@ -523,25 +523,25 @@
 
       <dependency>
         <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-pax-exam</artifactId>
+        <artifactId>lingote-pax-exam</artifactId>
         <version>3.76.1-01</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-test-common</artifactId>
+        <artifactId>lingote-test-common</artifactId>
         <version>3.76.1-01</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-test-db</artifactId>
+        <artifactId>lingote-test-db</artifactId>
         <version>3.76.1-01</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-testsupport</artifactId>
+        <artifactId>lingote-testsupport</artifactId>
         <version>3.76.1-01</version>
       </dependency>
 
@@ -549,7 +549,7 @@
 
       <dependency>
         <groupId>org.sonatype.nexus.assemblies</groupId>
-        <artifactId>nexus-startup-feature</artifactId>
+        <artifactId>lingote-startup-feature</artifactId>
         <version>3.76.1-01</version>
         <classifier>features</classifier>
         <type>xml</type>
@@ -557,7 +557,7 @@
 
       <dependency>
         <groupId>org.sonatype.nexus.assemblies</groupId>
-        <artifactId>nexus-boot-feature</artifactId>
+        <artifactId>lingote-boot-feature</artifactId>
         <version>3.76.1-01</version>
         <classifier>features</classifier>
         <type>xml</type>
@@ -565,7 +565,7 @@
 
       <dependency>
         <groupId>org.sonatype.nexus.assemblies</groupId>
-        <artifactId>nexus-base-feature</artifactId>
+        <artifactId>lingote-base-feature</artifactId>
         <version>3.76.1-01</version>
         <classifier>features</classifier>
         <type>xml</type>
@@ -573,7 +573,7 @@
 
       <dependency>
         <groupId>org.sonatype.nexus.assemblies</groupId>
-        <artifactId>nexus-core-feature</artifactId>
+        <artifactId>lingote-core-feature</artifactId>
         <version>3.76.1-01</version>
         <classifier>features</classifier>
         <type>xml</type>
@@ -581,14 +581,14 @@
 
       <dependency>
         <groupId>org.sonatype.nexus.assemblies</groupId>
-        <artifactId>nexus-base-overlay</artifactId>
+        <artifactId>lingote-base-overlay</artifactId>
         <version>3.76.1-01</version>
         <type>zip</type>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus.assemblies</groupId>
-        <artifactId>nexus-base-template</artifactId>
+        <artifactId>lingote-base-template</artifactId>
         <version>3.76.1-01</version>
         <type>zip</type>
       </dependency>
@@ -993,12 +993,12 @@
                   <!--
                   Exclude files generated by javascript builds
                   -->
-                  <exclude>**/nexus-ui-plugin/dist/**</exclude>
+                  <exclude>**/lingote-ui-plugin/dist/**</exclude>
                   <!--
                   Excludes for specific classes which have compatible, yet different licences.
                   -->
-                  <exclude>**/nexus-extdirect/**/com/softwarementors/**</exclude>
-                  <exclude>**/nexus-ssl/**/org/sonatype/nexus/ssl/keystore/internal/geronimo/**</exclude>
+                  <exclude>**/lingote-extdirect/**/com/softwarementors/**</exclude>
+                  <exclude>**/lingote-ssl/**/org/sonatype/nexus/ssl/keystore/internal/geronimo/**</exclude>
                   <exclude>**/org/sonatype/nexus/repository/apt/internal/org/apache/commons/compress/archivers/ar/ArArchiveInputStream.java</exclude>
 
                   <!--
@@ -1044,7 +1044,7 @@
                   <!--
                   Exclude files generated by javascript builds
                   -->
-                  <exclude>**/nexus-ui-plugin/dist/**</exclude>
+                  <exclude>**/lingote-ui-plugin/dist/**</exclude>
                   <exclude>**/dependency-reduced-pom.xml</exclude>
                 </excludes>
               </licenseSet>

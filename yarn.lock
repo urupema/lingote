@@ -2738,9 +2738,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@sonatype/nexus-coreui-plugin@workspace:plugins/nexus-coreui-plugin":
+"@sonatype/nexus-coreui-plugin@workspace:plugins/lingote-coreui-plugin":
   version: 0.0.0-use.local
-  resolution: "@sonatype/nexus-coreui-plugin@workspace:plugins/nexus-coreui-plugin"
+  resolution: "@sonatype/nexus-coreui-plugin@workspace:plugins/lingote-coreui-plugin"
   dependencies:
     "@babel/core": 7.17.5
     "@babel/plugin-proposal-export-default-from": 7.16.7
@@ -2790,9 +2790,9 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@sonatype/nexus-rapture@workspace:components/nexus-rapture":
+"@sonatype/nexus-rapture@workspace:components/lingote-rapture":
   version: 0.0.0-use.local
-  resolution: "@sonatype/nexus-rapture@workspace:components/nexus-rapture"
+  resolution: "@sonatype/nexus-rapture@workspace:components/lingote-rapture"
   dependencies:
     "@babel/core": 7.17.5
     "@babel/plugin-proposal-export-default-from": 7.16.7
@@ -2828,9 +2828,9 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@sonatype/nexus-ui-plugin@workspace:*, @sonatype/nexus-ui-plugin@workspace:components/nexus-ui-plugin":
+"@sonatype/nexus-ui-plugin@workspace:*, @sonatype/nexus-ui-plugin@workspace:components/lingote-ui-plugin":
   version: 0.0.0-use.local
-  resolution: "@sonatype/nexus-ui-plugin@workspace:components/nexus-ui-plugin"
+  resolution: "@sonatype/nexus-ui-plugin@workspace:components/lingote-ui-plugin"
   dependencies:
     "@babel/cli": 7.17.6
     "@babel/core": 7.17.5

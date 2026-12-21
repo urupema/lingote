@@ -65,10 +65,10 @@ The `public` property is required outside of Sonatype's internal infrastructure.
 
 To run Nexus Repository, after building, unzip the assembly and start the server:
 
-    unzip -d target assemblies/nexus-base-template/target/nexus-base-template-*.zip
-    ./target/nexus-base-template-*/bin/nexus console
+    unzip -d target assemblies/lingote-base-template/target/lingote-base-template-*.zip
+    ./target/lingote-base-template-*/bin/nexus console
 
-The `nexus-base-template` assembly is used as the basis for the official Sonatype Nexus Repository distributions.
+The `lingote-base-template` assembly is based on the upstream Nexus Repository OSS distribution.
 
 ## License
 

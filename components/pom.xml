@@ -19,77 +19,77 @@
 
   <parent>
     <groupId>org.sonatype.nexus</groupId>
-    <artifactId>nexus-parent</artifactId>
+    <artifactId>lingote-parent</artifactId>
     <version>3.76.1-01</version>
   </parent>
 
-  <artifactId>nexus-components</artifactId>
+  <artifactId>lingote-components</artifactId>
   <name>${project.groupId}:${project.artifactId}</name>
   <packaging>pom</packaging>
 
   <modules>
-    <module>nexus-audit</module>
-    <module>nexus-base</module>
-    <module>nexus-blobstore</module>
-    <module>nexus-blobstore-api</module>
-    <module>nexus-blobstore-file</module>
-    <module>nexus-bootstrap</module>
-    <module>nexus-capability</module>
-    <module>nexus-cleanup</module>
-    <module>nexus-cleanup-config</module>
-    <module>nexus-commands</module>
-    <module>nexus-common</module>
-    <module>nexus-core</module>
-    <module>nexus-crypto</module>
-    <module>nexus-cache</module>
-    <module>nexus-datastore</module>
-    <module>nexus-datastore-api</module>
-    <module>nexus-distributed-event-service-api</module>
-    <module>nexus-datastore-mybatis</module>
-    <module>nexus-elasticsearch</module>
-    <module>nexus-email</module>
-    <module>nexus-extdirect</module>
-    <module>nexus-extender</module>
-    <module>nexus-features</module>
-    <module>nexus-httpclient</module>
-    <module>nexus-jmx</module>
-    <module>nexus-scheduling</module>
-    <module>nexus-formfields</module>
-    <module>nexus-guice-servlet</module>
-    <module>nexus-main</module>
-    <module>nexus-mime</module>
-    <module>nexus-oss-edition</module>
-    <module>nexus-pax-exam</module>
-    <module>nexus-pax-logging</module>
-    <module>nexus-plugin-api</module>
-    <module>nexus-quartz</module>
-    <module>nexus-rapture</module>
-    <module>nexus-repository-config</module>
-    <module>nexus-repository-content</module>
-    <module>nexus-repository-services</module>
-    <module>nexus-repository-view</module>
-    <module>nexus-rest</module>
-    <module>nexus-rest-client</module>
-    <module>nexus-rest-jackson2</module>
-    <module>nexus-script</module>
-    <module>nexus-security</module>
-    <module>nexus-selector</module>
-    <module>nexus-servlet</module>
-    <module>nexus-siesta</module>
-    <module>nexus-ssl</module>
-    <module>nexus-supportzip-api</module>
-    <module>nexus-swagger</module>
-    <module>nexus-task-logging</module>
-    <module>nexus-test-common</module>
-    <module>nexus-test-db</module>
-    <module>nexus-testsupport</module>
-    <module>nexus-thread</module>
-    <module>nexus-transaction</module>
-    <module>nexus-ui-plugin</module>
-    <module>nexus-upgrade</module>
-    <module>nexus-validation</module>
-    <module>nexus-webhooks</module>
-    <module>nexus-webresources-api</module>
+    <module>lingote-audit</module>
+    <module>lingote-base</module>
+    <module>lingote-blobstore</module>
+    <module>lingote-blobstore-api</module>
+    <module>lingote-blobstore-file</module>
+    <module>lingote-bootstrap</module>
+    <module>lingote-capability</module>
+    <module>lingote-cleanup</module>
+    <module>lingote-cleanup-config</module>
+    <module>lingote-commands</module>
+    <module>lingote-common</module>
+    <module>lingote-core</module>
+    <module>lingote-crypto</module>
+    <module>lingote-cache</module>
+    <module>lingote-datastore</module>
+    <module>lingote-datastore-api</module>
+    <module>lingote-distributed-event-service-api</module>
+    <module>lingote-datastore-mybatis</module>
+    <module>lingote-elasticsearch</module>
+    <module>lingote-email</module>
+    <module>lingote-extdirect</module>
+    <module>lingote-extender</module>
+    <module>lingote-features</module>
+    <module>lingote-httpclient</module>
+    <module>lingote-jmx</module>
+    <module>lingote-scheduling</module>
+    <module>lingote-formfields</module>
+    <module>lingote-guice-servlet</module>
+    <module>lingote-main</module>
+    <module>lingote-mime</module>
+    <module>lingote-oss-edition</module>
+    <module>lingote-pax-exam</module>
+    <module>lingote-pax-logging</module>
+    <module>lingote-plugin-api</module>
+    <module>lingote-quartz</module>
+    <module>lingote-rapture</module>
+    <module>lingote-repository-config</module>
+    <module>lingote-repository-content</module>
+    <module>lingote-repository-services</module>
+    <module>lingote-repository-view</module>
+    <module>lingote-rest</module>
+    <module>lingote-rest-client</module>
+    <module>lingote-rest-jackson2</module>
+    <module>lingote-script</module>
+    <module>lingote-security</module>
+    <module>lingote-selector</module>
+    <module>lingote-servlet</module>
+    <module>lingote-siesta</module>
+    <module>lingote-ssl</module>
+    <module>lingote-supportzip-api</module>
+    <module>lingote-swagger</module>
+    <module>lingote-task-logging</module>
+    <module>lingote-test-common</module>
+    <module>lingote-test-db</module>
+    <module>lingote-testsupport</module>
+    <module>lingote-thread</module>
+    <module>lingote-transaction</module>
+    <module>lingote-ui-plugin</module>
+    <module>lingote-upgrade</module>
+    <module>lingote-validation</module>
+    <module>lingote-webhooks</module>
+    <module>lingote-webresources-api</module>
   </modules>
 
   <dependencyManagement>
@@ -99,7 +99,7 @@
 
       <dependency>
         <groupId>org.sonatype.nexus.buildsupport</groupId>
-        <artifactId>nexus-buildsupport-all</artifactId>
+        <artifactId>lingote-buildsupport-all</artifactId>
         <type>pom</type>
         <version>3.76.1-01</version>
         <scope>import</scope>
@@ -107,7 +107,7 @@
 
       <dependency>
         <groupId>org.sonatype.nexus.bundles</groupId>
-        <artifactId>nexus-thirdparty-bundles</artifactId>
+        <artifactId>lingote-thirdparty-bundles</artifactId>
         <type>pom</type>
         <version>3.76.1-01</version>
         <scope>import</scope>

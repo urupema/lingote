@@ -18,11 +18,11 @@
 
   <parent>
     <groupId>org.sonatype.nexus.buildsupport</groupId>
-    <artifactId>nexus-buildsupport</artifactId>
+    <artifactId>lingote-buildsupport</artifactId>
     <version>3.76.1-01</version>
   </parent>
 
-  <artifactId>nexus-buildsupport-it-deps</artifactId>
+  <artifactId>lingote-buildsupport-it-deps</artifactId>
   <packaging>pom</packaging>
 
   <name>${project.groupId}:${project.artifactId}</name>

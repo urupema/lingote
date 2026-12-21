@@ -1,9 +1,9 @@
 {
   "private": true,
   "workspaces": [
-    "components/nexus-ui-plugin",
-    "components/nexus-rapture",
-    "plugins/nexus-coreui-plugin"
+    "components/lingote-ui-plugin",
+    "components/lingote-rapture",
+    "plugins/lingote-coreui-plugin"
   ],
   "packageManager": "yarn@3.2.3",
   "resolutions": {

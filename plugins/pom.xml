@@ -19,30 +19,30 @@
 
   <parent>
     <groupId>org.sonatype.nexus</groupId>
-    <artifactId>nexus-parent</artifactId>
+    <artifactId>lingote-parent</artifactId>
     <version>3.76.1-01</version>
   </parent>
 
   <groupId>org.sonatype.nexus.plugins</groupId>
-  <artifactId>nexus-plugins</artifactId>
+  <artifactId>lingote-plugins</artifactId>
   <name>${project.groupId}:${project.artifactId}</name>
   <packaging>pom</packaging>
 
   <modules>
-    <module>nexus-audit-plugin</module>
-    <module>nexus-blobstore-s3</module>
-    <module>nexus-blobstore-tasks</module>
-    <module>nexus-coreui-plugin</module>
-    <module>nexus-repository-httpbridge</module>
-    <module>nexus-repository-maven</module>
-    <module>nexus-repository-apt</module>
-    <module>nexus-repository-raw</module>
-    <module>nexus-script-plugin</module>
-    <module>nexus-ssl-plugin</module>
-    <module>nexus-task-log-cleanup</module>
-    <module>nexus-onboarding-plugin</module>
-    <module>nexus-default-role-plugin</module>
-    <module>nexus-example-content</module>
+    <module>lingote-audit-plugin</module>
+    <module>lingote-blobstore-s3</module>
+    <module>lingote-blobstore-tasks</module>
+    <module>lingote-coreui-plugin</module>
+    <module>lingote-repository-httpbridge</module>
+    <module>lingote-repository-maven</module>
+    <module>lingote-repository-apt</module>
+    <module>lingote-repository-raw</module>
+    <module>lingote-script-plugin</module>
+    <module>lingote-ssl-plugin</module>
+    <module>lingote-task-log-cleanup</module>
+    <module>lingote-onboarding-plugin</module>
+    <module>lingote-default-role-plugin</module>
+    <module>lingote-example-content</module>
   </modules>
 
   <dependencyManagement>
@@ -52,7 +52,7 @@
 
       <dependency>
         <groupId>org.sonatype.nexus.buildsupport</groupId>
-        <artifactId>nexus-buildsupport-all</artifactId>
+        <artifactId>lingote-buildsupport-all</artifactId>
         <type>pom</type>
         <version>3.76.1-01</version>
         <scope>import</scope>
@@ -64,13 +64,13 @@
 
       <dependency>
         <groupId>org.sonatype.nexus.plugins</groupId>
-        <artifactId>nexus-audit-plugin</artifactId>
+        <artifactId>lingote-audit-plugin</artifactId>
         <version>3.76.1-01</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus.plugins</groupId>
-        <artifactId>nexus-audit-plugin</artifactId>
+        <artifactId>lingote-audit-plugin</artifactId>
         <version>3.76.1-01</version>
         <classifier>features</classifier>
         <type>xml</type>
@@ -80,13 +80,13 @@
 
       <dependency>
         <groupId>org.sonatype.nexus.plugins</groupId>
-        <artifactId>nexus-blobstore-tasks</artifactId>
+        <artifactId>lingote-blobstore-tasks</artifactId>
         <version>3.76.1-01</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus.plugins</groupId>
-        <artifactId>nexus-blobstore-tasks</artifactId>
+        <artifactId>lingote-blobstore-tasks</artifactId>
         <version>3.76.1-01</version>
         <classifier>features</classifier>
         <type>xml</type>
@@ -96,13 +96,13 @@
 
       <dependency>
         <groupId>org.sonatype.nexus.plugins</groupId>
-        <artifactId>nexus-coreui-plugin</artifactId>
+        <artifactId>lingote-coreui-plugin</artifactId>
         <version>3.76.1-01</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus.plugins</groupId>
-        <artifactId>nexus-coreui-plugin</artifactId>
+        <artifactId>lingote-coreui-plugin</artifactId>
         <version>3.76.1-01</version>
         <classifier>features</classifier>
         <type>xml</type>
@@ -110,7 +110,7 @@
 
       <dependency>
         <groupId>org.sonatype.nexus.plugins</groupId>
-        <artifactId>nexus-coreui-plugin</artifactId>
+        <artifactId>lingote-coreui-plugin</artifactId>
         <classifier>sources</classifier>
         <version>3.76.1-01</version>
       </dependency>
@@ -119,13 +119,13 @@
 
       <dependency>
         <groupId>org.sonatype.nexus.plugins</groupId>
-        <artifactId>nexus-repository-httpbridge</artifactId>
+        <artifactId>lingote-repository-httpbridge</artifactId>
         <version>3.76.1-01</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus.plugins</groupId>
-        <artifactId>nexus-repository-httpbridge</artifactId>
+        <artifactId>lingote-repository-httpbridge</artifactId>
         <version>3.76.1-01</version>
         <classifier>features</classifier>
         <type>xml</type>
@@ -135,13 +135,13 @@
 
       <dependency>
         <groupId>org.sonatype.nexus.plugins</groupId>
-        <artifactId>nexus-repository-maven</artifactId>
+        <artifactId>lingote-repository-maven</artifactId>
         <version>3.76.1-01</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus.plugins</groupId>
-        <artifactId>nexus-repository-maven</artifactId>
+        <artifactId>lingote-repository-maven</artifactId>
         <version>3.76.1-01</version>
         <classifier>features</classifier>
         <type>xml</type>
@@ -151,13 +151,13 @@
 
       <dependency>
         <groupId>org.sonatype.nexus.plugins</groupId>
-        <artifactId>nexus-repository-apt</artifactId>
+        <artifactId>lingote-repository-apt</artifactId>
         <version>3.76.1-01</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus.plugins</groupId>
-        <artifactId>nexus-repository-apt</artifactId>
+        <artifactId>lingote-repository-apt</artifactId>
         <version>3.76.1-01</version>
         <classifier>features</classifier>
         <type>xml</type>
@@ -168,13 +168,13 @@
 
       <dependency>
         <groupId>org.sonatype.nexus.plugins</groupId>
-        <artifactId>nexus-repository-raw</artifactId>
+        <artifactId>lingote-repository-raw</artifactId>
         <version>3.76.1-01</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus.plugins</groupId>
-        <artifactId>nexus-repository-raw</artifactId>
+        <artifactId>lingote-repository-raw</artifactId>
         <version>3.76.1-01</version>
         <classifier>features</classifier>
         <type>xml</type>
@@ -184,13 +184,13 @@
 
       <dependency>
         <groupId>org.sonatype.nexus.plugins</groupId>
-        <artifactId>nexus-ssl-plugin</artifactId>
+        <artifactId>lingote-ssl-plugin</artifactId>
         <version>3.76.1-01</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus.plugins</groupId>
-        <artifactId>nexus-ssl-plugin</artifactId>
+        <artifactId>lingote-ssl-plugin</artifactId>
         <version>3.76.1-01</version>
         <classifier>features</classifier>
         <type>xml</type>
@@ -200,13 +200,13 @@
 
       <dependency>
         <groupId>org.sonatype.nexus.plugins</groupId>
-        <artifactId>nexus-script-plugin</artifactId>
+        <artifactId>lingote-script-plugin</artifactId>
         <version>3.76.1-01</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus.plugins</groupId>
-        <artifactId>nexus-script-plugin</artifactId>
+        <artifactId>lingote-script-plugin</artifactId>
         <version>3.76.1-01</version>
         <classifier>features</classifier>
         <type>xml</type>
@@ -216,13 +216,13 @@
 
       <dependency>
           <groupId>org.sonatype.nexus.plugins</groupId>
-          <artifactId>nexus-task-log-cleanup</artifactId>
+          <artifactId>lingote-task-log-cleanup</artifactId>
           <version>3.76.1-01</version>
       </dependency>
 
       <dependency>
           <groupId>org.sonatype.nexus.plugins</groupId>
-          <artifactId>nexus-task-log-cleanup</artifactId>
+          <artifactId>lingote-task-log-cleanup</artifactId>
           <version>3.76.1-01</version>
           <classifier>features</classifier>
           <type>xml</type>
@@ -232,13 +232,13 @@
 
       <dependency>
         <groupId>org.sonatype.nexus.plugins</groupId>
-        <artifactId>nexus-blobstore-s3</artifactId>
+        <artifactId>lingote-blobstore-s3</artifactId>
         <version>3.76.1-01</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus.plugins</groupId>
-        <artifactId>nexus-blobstore-s3</artifactId>
+        <artifactId>lingote-blobstore-s3</artifactId>
         <version>3.76.1-01</version>
         <classifier>features</classifier>
         <type>xml</type>
@@ -248,13 +248,13 @@
 
       <dependency>
         <groupId>org.sonatype.nexus.plugins</groupId>
-        <artifactId>nexus-onboarding-plugin</artifactId>
+        <artifactId>lingote-onboarding-plugin</artifactId>
         <version>3.76.1-01</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus.plugins</groupId>
-        <artifactId>nexus-onboarding-plugin</artifactId>
+        <artifactId>lingote-onboarding-plugin</artifactId>
         <version>3.76.1-01</version>
         <classifier>features</classifier>
         <type>xml</type>
@@ -264,13 +264,13 @@
 
       <dependency>
         <groupId>org.sonatype.nexus.plugins</groupId>
-        <artifactId>nexus-default-role-plugin</artifactId>
+        <artifactId>lingote-default-role-plugin</artifactId>
         <version>3.76.1-01</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus.plugins</groupId>
-        <artifactId>nexus-default-role-plugin</artifactId>
+        <artifactId>lingote-default-role-plugin</artifactId>
         <version>3.76.1-01</version>
         <classifier>features</classifier>
         <type>xml</type>
@@ -280,13 +280,13 @@
 
       <dependency>
         <groupId>org.sonatype.nexus.plugins</groupId>
-        <artifactId>nexus-example-content</artifactId>
+        <artifactId>lingote-example-content</artifactId>
         <version>3.76.1-01</version>
       </dependency>
 
       <dependency>
         <groupId>org.sonatype.nexus.plugins</groupId>
-        <artifactId>nexus-example-content</artifactId>
+        <artifactId>lingote-example-content</artifactId>
         <version>3.76.1-01</version>
         <classifier>features</classifier>
         <type>xml</type>

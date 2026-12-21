@@ -20,7 +20,7 @@
 
   <parent>
     <groupId>org.sonatype.nexus.buildsupport</groupId>
-    <artifactId>nexus-buildsupport</artifactId>
+    <artifactId>lingote-buildsupport</artifactId>
     <version>3.76.1-01</version>
   </parent>
 
@@ -35,7 +35,7 @@
 
       <dependency>
         <groupId>org.sonatype.nexus.buildsupport</groupId>
-        <artifactId>nexus-buildsupport-all</artifactId>
+        <artifactId>lingote-buildsupport-all</artifactId>
         <type>pom</type>
         <version>3.76.1-01</version>
         <scope>import</scope>
@@ -81,7 +81,7 @@
 
     <dependency>
       <groupId>org.sonatype.nexus</groupId>
-      <artifactId>nexus-testsupport</artifactId>
+      <artifactId>lingote-testsupport</artifactId>
       <scope>test</scope>
     </dependency>
   </dependencies>

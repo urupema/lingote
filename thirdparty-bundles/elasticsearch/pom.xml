@@ -19,7 +19,7 @@
 
   <parent>
     <groupId>org.sonatype.nexus.bundles</groupId>
-    <artifactId>nexus-thirdparty-bundles</artifactId>
+    <artifactId>lingote-thirdparty-bundles</artifactId>
     <version>3.76.1-01</version>
   </parent>
 

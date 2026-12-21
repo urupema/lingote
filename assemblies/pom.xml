@@ -19,22 +19,22 @@
 
   <parent>
     <groupId>org.sonatype.nexus</groupId>
-    <artifactId>nexus-parent</artifactId>
+    <artifactId>lingote-parent</artifactId>
     <version>3.76.1-01</version>
   </parent>
 
   <groupId>org.sonatype.nexus.assemblies</groupId>
-  <artifactId>nexus-assemblies</artifactId>
+  <artifactId>lingote-assemblies</artifactId>
   <name>${project.groupId}:${project.artifactId}</name>
   <packaging>pom</packaging>
 
   <modules>
-    <module>nexus-startup-feature</module>
-    <module>nexus-boot-feature</module>
-    <module>nexus-base-feature</module>
-    <module>nexus-core-feature</module>
-    <module>nexus-base-overlay</module>
-    <module>nexus-base-template</module>
+    <module>lingote-startup-feature</module>
+    <module>lingote-boot-feature</module>
+    <module>lingote-base-feature</module>
+    <module>lingote-core-feature</module>
+    <module>lingote-base-overlay</module>
+    <module>lingote-base-template</module>
   </modules>
 
   <dependencyManagement>
@@ -44,7 +44,7 @@
 
       <dependency>
         <groupId>org.sonatype.nexus</groupId>
-        <artifactId>nexus-components</artifactId>
+        <artifactId>lingote-components</artifactId>
         <type>pom</type>
         <version>3.76.1-01</version>
         <scope>import</scope>
@@ -52,7 +52,7 @@
 
       <dependency>
         <groupId>org.sonatype.nexus.plugins</groupId>
-        <artifactId>nexus-plugins</artifactId>
+        <artifactId>lingote-plugins</artifactId>
         <type>pom</type>
         <version>3.76.1-01</version>
         <scope>import</scope>

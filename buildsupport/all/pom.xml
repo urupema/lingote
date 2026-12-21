@@ -19,11 +19,11 @@
 
   <parent>
     <groupId>org.sonatype.nexus.buildsupport</groupId>
-    <artifactId>nexus-buildsupport</artifactId>
+    <artifactId>lingote-buildsupport</artifactId>
     <version>3.76.1-01</version>
   </parent>
 
-  <artifactId>nexus-buildsupport-all</artifactId>
+  <artifactId>lingote-buildsupport-all</artifactId>
   <name>${project.groupId}:${project.artifactId}</name>
   <packaging>pom</packaging>
 
@@ -33,7 +33,7 @@
 
       <dependency>
         <groupId>org.sonatype.nexus.buildsupport</groupId>
-        <artifactId>nexus-buildsupport-commons</artifactId>
+        <artifactId>lingote-buildsupport-commons</artifactId>
         <type>pom</type>
         <version>3.76.1-01</version>
         <scope>import</scope>
@@ -41,7 +41,7 @@
 
       <dependency>
         <groupId>org.sonatype.nexus.buildsupport</groupId>
-        <artifactId>nexus-buildsupport-db</artifactId>
+        <artifactId>lingote-buildsupport-db</artifactId>
         <type>pom</type>
         <version>3.76.1-01</version>
         <scope>import</scope>
@@ -49,7 +49,7 @@
 
       <dependency>
         <groupId>org.sonatype.nexus.buildsupport</groupId>
-        <artifactId>nexus-buildsupport-goodies</artifactId>
+        <artifactId>lingote-buildsupport-goodies</artifactId>
         <type>pom</type>
         <version>3.76.1-01</version>
         <scope>import</scope>
@@ -57,7 +57,7 @@
 
       <dependency>
         <groupId>org.sonatype.nexus.buildsupport</groupId>
-        <artifactId>nexus-buildsupport-groovy</artifactId>
+        <artifactId>lingote-buildsupport-groovy</artifactId>
         <type>pom</type>
         <version>3.76.1-01</version>
         <scope>import</scope>
@@ -65,7 +65,7 @@
 
       <dependency>
         <groupId>org.sonatype.nexus.buildsupport</groupId>
-        <artifactId>nexus-buildsupport-guice</artifactId>
+        <artifactId>lingote-buildsupport-guice</artifactId>
         <type>pom</type>
         <version>3.76.1-01</version>
         <scope>import</scope>
@@ -73,7 +73,7 @@
 
       <dependency>
         <groupId>org.sonatype.nexus.buildsupport</groupId>
-        <artifactId>nexus-buildsupport-httpclient</artifactId>
+        <artifactId>lingote-buildsupport-httpclient</artifactId>
         <type>pom</type>
         <version>3.76.1-01</version>
         <scope>import</scope>
@@ -81,7 +81,7 @@
 
       <dependency>
         <groupId>org.sonatype.nexus.buildsupport</groupId>
-        <artifactId>nexus-buildsupport-internal</artifactId>
+        <artifactId>lingote-buildsupport-internal</artifactId>
         <type>pom</type>
         <version>3.76.1-01</version>
         <scope>import</scope>
@@ -89,7 +89,7 @@
 
       <dependency>
         <groupId>org.sonatype.nexus.buildsupport</groupId>
-        <artifactId>nexus-buildsupport-jetty</artifactId>
+        <artifactId>lingote-buildsupport-jetty</artifactId>
         <type>pom</type>
         <version>3.76.1-01</version>
         <scope>import</scope>
@@ -97,7 +97,7 @@
 
       <dependency>
         <groupId>org.sonatype.nexus.buildsupport</groupId>
-        <artifactId>nexus-buildsupport-jruby</artifactId>
+        <artifactId>lingote-buildsupport-jruby</artifactId>
         <type>pom</type>
         <version>3.76.1-01</version>
         <scope>import</scope>
@@ -105,7 +105,7 @@
 
       <dependency>
         <groupId>org.sonatype.nexus.buildsupport</groupId>
-        <artifactId>nexus-buildsupport-logging</artifactId>
+        <artifactId>lingote-buildsupport-logging</artifactId>
         <type>pom</type>
         <version>3.76.1-01</version>
         <scope>import</scope>
@@ -113,7 +113,7 @@
 
       <dependency>
         <groupId>org.sonatype.nexus.buildsupport</groupId>
-        <artifactId>nexus-buildsupport-maven</artifactId>
+        <artifactId>lingote-buildsupport-maven</artifactId>
         <type>pom</type>
         <version>3.76.1-01</version>
         <scope>import</scope>
@@ -121,7 +121,7 @@
 
       <dependency>
         <groupId>org.sonatype.nexus.buildsupport</groupId>
-        <artifactId>nexus-buildsupport-metrics</artifactId>
+        <artifactId>lingote-buildsupport-metrics</artifactId>
         <type>pom</type>
         <version>3.76.1-01</version>
         <scope>import</scope>
@@ -129,7 +129,7 @@
 
       <dependency>
         <groupId>org.sonatype.nexus.buildsupport</groupId>
-        <artifactId>nexus-buildsupport-osgi</artifactId>
+        <artifactId>lingote-buildsupport-osgi</artifactId>
         <type>pom</type>
         <version>3.76.1-01</version>
         <scope>import</scope>
@@ -137,7 +137,7 @@
 
       <dependency>
         <groupId>org.sonatype.nexus.buildsupport</groupId>
-        <artifactId>nexus-buildsupport-other</artifactId>
+        <artifactId>lingote-buildsupport-other</artifactId>
         <type>pom</type>
         <version>3.76.1-01</version>
         <scope>import</scope>
@@ -145,7 +145,7 @@
 
       <dependency>
         <groupId>org.sonatype.nexus.buildsupport</groupId>
-        <artifactId>nexus-buildsupport-rest</artifactId>
+        <artifactId>lingote-buildsupport-rest</artifactId>
         <type>pom</type>
         <version>3.76.1-01</version>
         <scope>import</scope>
@@ -153,7 +153,7 @@
 
       <dependency>
         <groupId>org.sonatype.nexus.buildsupport</groupId>
-        <artifactId>nexus-buildsupport-security</artifactId>
+        <artifactId>lingote-buildsupport-security</artifactId>
         <type>pom</type>
         <version>3.76.1-01</version>
         <scope>import</scope>
@@ -161,7 +161,7 @@
 
       <dependency>
         <groupId>org.sonatype.nexus.buildsupport</groupId>
-        <artifactId>nexus-buildsupport-testing</artifactId>
+        <artifactId>lingote-buildsupport-testing</artifactId>
         <type>pom</type>
         <version>3.76.1-01</version>
         <scope>import</scope>
@@ -169,7 +169,7 @@
 
       <dependency>
         <groupId>org.sonatype.nexus.buildsupport</groupId>
-        <artifactId>nexus-buildsupport-ui</artifactId>
+        <artifactId>lingote-buildsupport-ui</artifactId>
         <type>pom</type>
         <version>3.76.1-01</version>
         <scope>import</scope>

@@ -19,12 +19,12 @@
 
   <parent>
     <groupId>org.sonatype.nexus</groupId>
-    <artifactId>nexus-parent</artifactId>
+    <artifactId>lingote-parent</artifactId>
     <version>3.76.1-01</version>
   </parent>
 
   <groupId>org.sonatype.nexus.buildsupport</groupId>
-  <artifactId>nexus-buildsupport</artifactId>
+  <artifactId>lingote-buildsupport</artifactId>
   <name>${project.groupId}:${project.artifactId}</name>
   <packaging>pom</packaging>
 

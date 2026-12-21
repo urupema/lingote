@@ -43,9 +43,9 @@ roots.split(',').each { root ->
 
 // derived files live in target/classes/static dirs
 roots.split(',').each { root ->
-  dirs << new File('./components/nexus-ui-plugin/target/classes').canonicalPath
-  dirs << new File('./components/nexus-rapture/target/classes').canonicalPath
-  dirs << new File('./plugins/nexus-coreui-plugin/target/classes').canonicalPath
+  dirs << new File('./components/lingote-ui-plugin/target/classes').canonicalPath
+  dirs << new File('./components/lingote-rapture/target/classes').canonicalPath
+  dirs << new File('./plugins/lingote-coreui-plugin/target/classes').canonicalPath
   dirs << new File('./private/plugins/nexus-proui-plugin/target/classes').canonicalPath
 }
 

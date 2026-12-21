@@ -19,11 +19,11 @@
 
   <parent>
     <groupId>org.sonatype.nexus.buildsupport</groupId>
-    <artifactId>nexus-buildsupport</artifactId>
+    <artifactId>lingote-buildsupport</artifactId>
     <version>3.76.1-01</version>
   </parent>
 
-  <artifactId>nexus-buildsupport-logging</artifactId>
+  <artifactId>lingote-buildsupport-logging</artifactId>
   <name>${project.groupId}:${project.artifactId}</name>
   <packaging>pom</packaging>
 
