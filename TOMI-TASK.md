@@ -161,3 +161,60 @@ não aparece no código. CVE-STATUS.md lista essas evidências e as advisories
 confirmadas ainda pendentes, incluindo SSRF, sessão, role management e
 onboarding. Não declarar o Lingote livre de CVEs nem iniciar HA até fechar essa
 lista com análise e validação próprias.
+
+# Handoff — rodada paralela de backports de dezembro de 2026
+
+## Objetivo e estado
+
+Fechar as CVEs aplicáveis identificadas contra a base OSS `3.76.1-01`, sem
+copiar código EPL do upstream, registrar exclusões e fazer commits
+Conventional com quatro ou mais tópicos `*`. As correções listadas em
+[CVE-STATUS.md](CVE-STATUS.md) estão integradas; esta auditoria ainda não
+repassou as 79 advisories inteiras e não significa “sem CVEs”.
+
+## Frentes desta rodada
+
+- Webhook SSRF, proxy SSRF/redirect, verificação de certificado e SMTP: bloquear
+  destinos não autorizados, limitar secrets em destinos alterados e remover
+  detalhes de rede das respostas SMTP.
+- API key, tentativas de autenticação, realms, sessões, roles e capabilities:
+  endurecer entropia, limitação, autorização, revogação e mascaramento de
+  secrets em REST/CoreUI.
+- Repositórios, onboarding, scripts, grupos e Maven: autorizar pelo objeto
+  efetivo, validar estado de onboarding, respeitar a configuração de scripts,
+  exigir permissão direta para detalhes de membro e limitar/reparar metadados
+  POM existentes.
+- Host header: limpar BaseUrlHolder em threads reutilizadas, validar
+  autoridades, marcar respostas de origem request e impedir cache compartilhado.
+- CVE-STATUS.md registra exclusões por versão/funcionalidade OSS e fontes dos
+  advisories.
+
+## Verificações registradas
+
+- `RepositoryUiServiceTest`: 19 testes.
+- Capability REST: 5 testes de secrets e 4 de autorização sensível; CoreUI:
+  11 testes de capability.
+- Maven: 1.979 testes na suíte; conjunto focado após os testes adicionais de
+  escopo/cancelamento/idempotência da tarefa: 19 testes.
+- Repository details: `RepositoryManagerRESTAdapterImplTest` 16 e
+  `RepositoriesResourceTest` 2.
+- Base URL/filtro/web resources: 18 + 5 + 2 testes.
+- SMTP manager e API: 17 testes; onboarding: 30; scripts REST/task: casos
+  focados passaram. A suíte completa de script plugin ainda tem um erro de
+  Shiro preexistente.
+- Proxy view: 155 testes. Chaves API: 95. Security: 347; roles: 360.
+- `git diff --check` passou após as alterações integradas.
+
+## Operação e limites
+
+Depois do upgrade, executar a tarefa visível
+`Maven - Repair oversized POM attributes` com `All repositories` para reparar
+componentes antigos usados pelo browse/search. É idempotente. Com Base URL não
+configurado, Host válido ainda pode compor a resposta da própria requisição,
+mas respostas derivadas desse Host são privadas e não destinadas a cache
+compartilhado.
+
+Alguns módulos tiveram somente testes focados; não houve um `clean install`
+integral depois de todos os backports. Revisar `CVE-STATUS.md` antes de iniciar
+HA; manter Trivy e o build/test workflow separados da análise de CVEs de
+produto. Não anunciar o fork como livre de CVEs.
