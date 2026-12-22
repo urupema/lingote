@@ -1250,6 +1250,8 @@ public class AssetDAOTestSupport
 
     AssetData asset = randomAsset(repositoryId);
     AssetData assetWithoutComponent = randomAsset(repositoryId);
+    asset.setPath("/asset-records-exist/with-component");
+    assetWithoutComponent.setPath("/asset-records-exist/without-component");
 
     ComponentData componentData = randomComponent(repositoryId);
     componentData.setComponentId(1);

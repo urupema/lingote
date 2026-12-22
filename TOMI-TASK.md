@@ -649,3 +649,14 @@ repository. Both GitHub jobs failed resolving `org.eclipse.jetty:jetty-server:
 The CVE remains unresolved. Do not use the unpublished version or mark this
 scan green. A Maven Central-compatible fix or tested migration to a supported
 Jetty line is still required.
+
+### Deterministic asset DAO fixture
+
+GitHub run #30 hit a rare `DuplicateKey` in
+`AssetDAOTestSupport.testAssetRecordsExist`: its two random asset paths could
+collide on the `(repository_id, path)` unique key. Set explicit distinct paths
+for the with-component and without-component fixtures. Verification:
+`./mvnw --batch-mode --no-transfer-progress -o -Dpublic -pl
+components/lingote-repository-content test
+-Dtest=UnversionedAssetDAOTest#testAssetRecordsExist` — BUILD SUCCESS, 1 test
+passed. The remote full build rerun still has no result; Trivy remains red.
