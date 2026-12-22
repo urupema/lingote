@@ -16,6 +16,7 @@ import java.io.IOException;
 
 import javax.annotation.Nullable;
 
+import com.fasterxml.jackson.databind.JavaType;
 import com.fasterxml.jackson.core.JsonGenerator;
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.databind.DeserializationContext;
@@ -38,7 +39,7 @@ public class UntypedObjectDeserializerSerializer
 
   public UntypedObjectDeserializerSerializer(final JsonGenerator generator)
   {
-    super(null, null);
+    super((JavaType) null, (JavaType) null);
     this.generator = checkNotNull(generator);
   }
 

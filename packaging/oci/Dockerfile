@@ -20,8 +20,12 @@ FROM ${JRE_IMAGE}
 LABEL org.opencontainers.image.title="lingote-nexus-oss" \
       org.opencontainers.image.licenses="EPL-1.0" \
       org.opencontainers.image.description="Lingote fork of Nexus Repository OSS"
+# Apply published Ubuntu security fixes and drop base-image tools Lingote never
+# runs (wget, GnuPG); curl stays for the HEALTHCHECK and registry bootstrap.
 RUN apt-get update \
+ && apt-get upgrade -y --no-install-recommends \
  && apt-get install -y --no-install-recommends curl \
+ && apt-get purge -y --auto-remove wget gnupg dirmngr gpg gpg-agent gpgconf gpgsm keyboxd gnupg-utils \
  && rm -rf /var/lib/apt/lists/* \
  && groupadd --system --gid 200 lingote \
  && useradd --system --uid 200 --gid 200 --home-dir /lingote-data --no-create-home lingote \

@@ -28,7 +28,7 @@ import org.sonatype.nexus.security.Roles;
 import org.sonatype.nexus.security.config.memory.MemoryCUser;
 import org.sonatype.nexus.security.config.memory.MemoryCUserRoleMapping;
 
-import org.apache.commons.lang.StringUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.apache.shiro.authc.credential.PasswordService;
 
 // FIXME: Perhaps this would be better in nexus-core internal.security?

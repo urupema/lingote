@@ -529,3 +529,75 @@ not implement Docker Registry v2: local Lingote 3.76.1-01 has no `DockerToken`
 realm or Docker repository endpoint. The bootstrap script's mock tests are not
 evidence of registry support. Automatic rollout to `ciagsaude-work01` still
 needs its deployment channel; do not claim push/pull or restart behavior yet.
+
+## Handoff — Trivy remediation (slice 1, not committed)
+
+Policy unchanged: `trivy.yaml`, workflow severity/scanners/exit-code untouched,
+no ignores. Base commit 05ee35eca4.
+
+### Changes
+
+- commons-lang 2.6 removed: 47 Java files moved to `commons-lang3`
+  (`StringEscapeUtils` → `commons-text` `escapeHtml4`/`escapeXml10`,
+  `getFullStackTrace` → `getStackTrace`). `lingote-common` now depends on
+  `commons-lang3`.
+- Same-line Maven bumps: jackson 2.22.4 (annotations 2.22, JAXB API excluded),
+  BouncyCastle 1.87 (+ Karaf boot exports), commons-lang3 3.22.0,
+  commons-text 1.15.0, commons-fileupload 1.6.0, commons-beanutils 1.11.0
+  (managed globally), guava 33.8.0-jre, plexus-utils 3.6.1, rhino 1.7.15.1,
+  jsoup 1.24.1, xmlunit 2.14.1, netty-all 4.1.142, postgresql 42.7.15, ant
+  1.10.18, mybatis 3.5.20, velocity 2.4.1, jakarta.mail 1.6.8, Karaf 4.3.10,
+  Jetty 9.4.58.
+- Jackson 2.18+ sends null values through `_nullProvider`;
+  `MapDeserializerSerializer` now sets `NullsConstantProvider.nuller()`.
+  This was a real NPE, caught by the existing `MapDeserializerSerializerTest`.
+- Frontend: Node v18.17.1 → v22.24.0 (fixed tar 8 / minimatch 11 need it).
+  Workspace pins: babel 7.29.x, axios 1.22.0. Root `resolutions` raise the
+  vulnerable transitive packages, and native builds of `tree-sitter*` are
+  disabled (0.20.x does not compile on Node 22; the browser uses
+  `web-tree-sitter`). The lockfile was regenerated with Corepack 0.31.0 /
+  Yarn 3.2.3.
+- Image: runtime stage runs `apt-get upgrade` and removes wget/GnuPG tools.
+
+### RED → GREEN
+
+- commons-lang contract (already in the worktree): RED on 2 POMs; GREEN.
+- New version-floor, frontend-lockfile and Dockerfile contracts were written
+  first. Each was RED, then GREEN.
+- `python3 -m unittest discover -s tests -p '*_test.py'`: OK (2 skipped).
+- `./mvnw --batch-mode --no-transfer-progress clean install -Dpublic`:
+  BUILD SUCCESS. 5,708 JUnit tests with 0 failures, Jest 149 + 753 passed.
+  `SystemInformationGeneratorImplTest` needs `mvn` on PATH.
+- Trivy 0.77.0 source scan with the workflow flags. `~/.m2` must be mounted
+  so offline mode can resolve the imported buildsupport BOMs. Result:
+  6,172 → 921 (Yarn 212 → 0; C33 H130 M308 L450).
+- Image scan: 172 → 88.
+
+### Remaining blockers (next slices)
+
+- Shiro 1.13 → 2.2.1 (564 source + 6 image): split modules need new OSGi
+  bundles. `DefaultHashService` iterations/salt APIs changed, and they protect
+  stored `$shiro1$` password hashes. This needs its own tested slice. The
+  CVE-2026-56130 fix exists only in 3.0.0.
+- logback 1.2.13 (252): fixes are in 1.3.16 or 1.5.34. Moving needs slf4j 2,
+  pax-logging 2.3.x and a logback-access replacement for Jetty 9.
+- Tika 1.28.4 (33 CRITICAL): 3.x imports `org.slf4j [2.0,3)`, so it depends
+  on the logging slice.
+- Jetty 9.4.58 (72): 9.4.60/9.4.63 are not on Maven Central. Jetty 12 needs
+  a newer pax-web/Karaf line.
+- Image only: elasticsearch 2.4.3 bundle (14), Karaf-bundled jline 3.21 and
+  the pax-url-aether shaded commons-io/lang3/plexus. Ubuntu packages without
+  a published fix: gnutls, glibc, gcc libs, openssl, dash, librtmp1 (curl),
+  expat, systemd libs, gpgv (needed by apt).
+
+
+## Trivy remediation state (2026-12-22)
+
+The previous scan totals (source 921, image 88) were measured before updating
+Tika to 3.4.0 and are not current totals. The focused MIME reactor passed (13
+tests). A fresh Trivy 0.77.0 run could not finish because `/tmp` ran out of
+space while downloading its database; rerun the unchanged workflow scan before
+reporting counts. Shiro 2.2.1 and 3.0.2 migration attempts failed compilation or
+test discovery due module/API changes. Logback 1.5 with SLF4J 2 and Jetty 12
+remain separate migrations. The Trivy policy has not been weakened and merge
+remains blocked.

@@ -77,7 +77,7 @@ import org.joda.time.DateTime;
 import static com.google.common.base.Strings.nullToEmpty;
 import static java.lang.Boolean.TRUE;
 import static java.time.LocalDate.now;
-import static org.apache.commons.lang.StringUtils.stripStart;
+import static org.apache.commons.lang3.StringUtils.stripStart;
 import static org.apache.commons.lang3.StringUtils.endsWith;
 import static org.apache.commons.lang3.StringUtils.indexOf;
 import static org.apache.commons.lang3.StringUtils.startsWith;

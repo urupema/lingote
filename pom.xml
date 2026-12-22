@@ -65,10 +65,10 @@
     <nexus.version>3.76.1-01</nexus.version>
     <nexus2.version>2.15.1-02</nexus2.version>
 
-    <karaf.version>4.3.9</karaf.version>
+    <karaf.version>4.3.10</karaf.version>
 
     <!-- Define the Node and Corepack versions used by the frontend-maven-plugin -->
-    <node.version>v18.17.1</node.version>
+    <node.version>v22.24.0</node.version>
     <corepack.version>v0.31.0</corepack.version>
     <npm.install>yarn install --immutable</npm.install>
     <npm.skipTests>false</npm.skipTests>

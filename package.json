@@ -8,10 +8,41 @@
   "packageManager": "yarn@3.2.3",
   "resolutions": {
     "autolinker": "=3.16.1",
-    "core-js-pure": "=3.28.0"
+    "core-js-pure": "=3.28.0",
+    "axios": "1.22.0",
+    "swagger-ui-react/dompurify": "3.5.2",
+    "swagger-ui-react/js-yaml": "4.3.3",
+    "socks": "^2.8.11",
+    "prismjs": "^1.30.0",
+    "tmp": "^0.2.6",
+    "uuid@^8.3.2": "^11.1.1",
+    "@tootallnate/once@1": "^2.0.1",
+    "micromatch@^2.3.11": "^4.0.8",
+    "micromatch@^3.1.10": "^4.0.8",
+    "minimatch@^7.4.3": "^11.0.21",
+    "minimatch@^9.0.4": "^11.0.21",
+    "glob@^10.2.2": "^15.0.9",
+    "glob@^10.3.10": "^15.0.9",
+    "micromatch@^2.1.5": "^4.0.8",
+    "tar": "^8.1.12",
+    "glob@^13.0.7": "^15.0.9",
+    "minimatch@^10.2.2": "^11.0.21",
+    "decode-uri-component": "^0.5.1",
+    "node-gyp": "^13.2.0"
   },
   "dependencies": {
-    "axios": "1.6.4",
+    "axios": "1.22.0",
     "core-js-pure": "^3.28.0"
+  },
+  "dependenciesMeta": {
+    "tree-sitter": {
+      "built": false
+    },
+    "tree-sitter-json": {
+      "built": false
+    },
+    "tree-sitter-yaml": {
+      "built": false
+    }
   }
 }

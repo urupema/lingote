@@ -14,7 +14,7 @@
     "watch": "webpack --config webpack.dev.js  --watch"
   },
   "dependencies": {
-    "@babel/runtime": "7.17.2",
+    "@babel/runtime": "7.29.20",
     "@fortawesome/fontawesome-svg-core": "1.2.25",
     "@fortawesome/free-brands-svg-icons": "5.13.1",
     "@fortawesome/free-solid-svg-icons": "5.11.2",
@@ -22,7 +22,7 @@
     "@nivo/line": "^0.85.0",
     "@sonatype/react-shared-components": "13.1.6",
     "@xstate/react": "3.2.2",
-    "axios": "1.6.4",
+    "axios": "1.22.0",
     "classnames": "2.3.1",
     "luxon": "1.28.1",
     "ramda": "0.28.0",
@@ -32,7 +32,7 @@
     "xstate": "4.38.3"
   },
   "devDependencies": {
-    "@babel/core": "7.17.5",
+    "@babel/core": "7.29.21",
     "@babel/plugin-proposal-export-default-from": "7.16.7",
     "@babel/plugin-proposal-optional-chaining": "7.16.7",
     "@babel/plugin-transform-runtime": "7.17.0",

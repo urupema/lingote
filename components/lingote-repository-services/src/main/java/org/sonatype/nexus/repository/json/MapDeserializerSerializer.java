@@ -12,6 +12,7 @@
  */
 package org.sonatype.nexus.repository.json;
 
+import com.fasterxml.jackson.databind.deser.impl.NullsConstantProvider;
 import com.fasterxml.jackson.databind.deser.std.MapDeserializer;
 
 import static com.google.common.base.Preconditions.checkNotNull;
@@ -26,7 +27,9 @@ public class MapDeserializerSerializer
   public MapDeserializerSerializer(final MapDeserializer rootDeserializer,
                                    final UntypedObjectDeserializerSerializer deserializerSerializer)
   {
-    super(checkNotNull(rootDeserializer).getValueType(), checkNotNull(rootDeserializer).getValueInstantiator(), null,
-        checkNotNull(deserializerSerializer), null);
+    // Jackson 2.18+ routes null values through the null provider; keep plain nulls as before.
+    super(new MapDeserializer(checkNotNull(rootDeserializer).getValueType(), rootDeserializer.getValueInstantiator(),
+            null, checkNotNull(deserializerSerializer), null),
+        null, deserializerSerializer, null, NullsConstantProvider.nuller(), null);
   }
 }

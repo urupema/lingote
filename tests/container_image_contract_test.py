@@ -41,6 +41,16 @@ class ContainerImageContractTest(unittest.TestCase):
         content = DOCKERFILE.read_text()
         self.assertIn('ENTRYPOINT ["/opt/lingote/bin/nexus", "server"]', content)
 
+    def test_runtime_stage_applies_os_fixes_and_drops_unused_tools(self):
+        # Trivy image scan: pick up published Ubuntu fixes and remove tools the
+        # runtime never calls (curl stays for the HEALTHCHECK and bootstrap).
+        content = DOCKERFILE.read_text()
+        runtime = content[content.rindex("FROM "):]
+        self.assertIn("apt-get upgrade -y", runtime)
+        self.assertIn("apt-get purge -y --auto-remove", runtime)
+        for package in ("wget", "gnupg", "dirmngr", "gpg-agent", "keyboxd"):
+            self.assertIn(package, runtime)
+
     def test_dockerfile_healthcheck_probes_unauthenticated_status_endpoint(self):
         # Trivy DS-0026: the runtime image must declare a real HEALTHCHECK.
         # /service/rest/v1/status returns 200 only when Nexus can serve reads,

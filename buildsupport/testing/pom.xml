@@ -196,7 +196,7 @@
       <dependency>
         <groupId>io.netty</groupId>
         <artifactId>netty-all</artifactId>
-        <version>4.1.75.Final</version>
+        <version>4.1.142.Final</version>
       </dependency>
 
       <dependency>
@@ -300,7 +300,7 @@
       <dependency>
         <groupId>org.xmlunit</groupId>
         <artifactId>xmlunit-core</artifactId>
-        <version>2.9.1</version>
+        <version>2.14.1</version>
       </dependency>
 
       <dependency>
