@@ -35,12 +35,16 @@ import com.google.common.collect.ImmutableMap;
 import org.apache.http.Header;
 import org.apache.http.HttpHeaders;
 import org.apache.http.impl.client.CloseableHttpClient;
+import org.apache.http.protocol.HttpRequestExecutor;
+import org.mockito.ArgumentCaptor;
+import org.sonatype.nexus.httpclient.HttpClientPlan;
 import org.junit.Before;
 import org.junit.Test;
 import org.mockito.Mock;
 
 import static com.google.common.collect.Maps.newHashMap;
 import static org.hamcrest.CoreMatchers.equalTo;
+import static org.hamcrest.CoreMatchers.instanceOf;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.CoreMatchers.nullValue;
 import static org.hamcrest.MatcherAssert.assertThat;
@@ -147,6 +151,27 @@ public class HttpClientFacetImplTest
     final Secret secret = mock(Secret.class);
     when(secret.decrypt()).thenReturn(PASSWORD.toCharArray());
     usernameAuthentication.setPassword(secret);
+  }
+
+  @Test
+  public void proxyHttpClientInstallsRemoteAddressGuard() throws Exception {
+    when(httpClientManager.create(any())).thenReturn(closeableHttpClient);
+    when(httpClientManager.newConfiguration()).thenReturn(httpClientConfiguration);
+    when(repository.facet(ConfigurationFacet.class)).thenReturn(configurationFacet);
+    when(repository.getConfiguration()).thenReturn(configuration);
+    when(repository.getFormat()).thenReturn(npmFormat);
+
+    underTest.doConfigure(configuration);
+
+    ArgumentCaptor<HttpClientPlan.Customizer> customizer = ArgumentCaptor.forClass(HttpClientPlan.Customizer.class);
+    verify(httpClientManager).create(customizer.capture());
+    HttpClientPlan plan = new HttpClientPlan();
+    customizer.getValue().customize(plan);
+
+    java.lang.reflect.Field field = plan.getClient().getClass().getDeclaredField("requestExec");
+    field.setAccessible(true);
+    HttpRequestExecutor executor = (HttpRequestExecutor) field.get(plan.getClient());
+    assertThat(executor, instanceOf(RemoteAddressGuard.class));
   }
 
   @Test

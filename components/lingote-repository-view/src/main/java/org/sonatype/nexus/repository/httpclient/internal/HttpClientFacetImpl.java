@@ -91,6 +91,9 @@ public class HttpClientFacetImpl
 
   private String unencryptedPassword;
 
+  private RemoteAddressPolicy remoteAddressPolicy =
+      new RemoteAddressPolicy(false, null, null, java.net.InetAddress::getAllByName);
+
   @VisibleForTesting
   static class Config
   {
@@ -128,6 +131,11 @@ public class HttpClientFacetImpl
     this.normalizationStrategies = checkNotNull(normalizationStrategies);
     this.contentCompressionStrategies = checkNotNull(contentCompressionStrategies);
     this.authenticationStrategies = checkNotNull(authenticationStrategies);
+  }
+
+  @Inject
+  public void setRemoteAddressPolicy(final RemoteAddressPolicy remoteAddressPolicy) {
+    this.remoteAddressPolicy = checkNotNull(remoteAddressPolicy);
   }
 
   @VisibleForTesting
@@ -288,7 +296,13 @@ public class HttpClientFacetImpl
 
   private void createHttpClient() {
     HttpClientConfiguration delegateConfig = getHttpClientConfiguration(httpClientManager, config);
-    CloseableHttpClient delegate = httpClientManager.create(new ConfigurationCustomizer(delegateConfig));
+    ConfigurationCustomizer configurationCustomizer = new ConfigurationCustomizer(delegateConfig);
+    RemoteAddressPolicy policy = remoteAddressPolicy;
+    CloseableHttpClient delegate = httpClientManager.create(plan -> {
+      configurationCustomizer.customize(plan);
+      // CVE-2026-0600: validate the connected remote address of every request, including redirect hops
+      RemoteAddressGuard.install(plan.getClient(), policy);
+    });
 
     boolean online = getRepository().getConfiguration().isOnline();
     // wrap delegate with auto-block aware client
