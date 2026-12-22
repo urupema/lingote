@@ -41,6 +41,7 @@ import org.sonatype.nexus.repository.maven.MavenPath.Coordinates;
 import org.sonatype.nexus.repository.maven.MavenPath.HashType;
 import org.sonatype.nexus.repository.maven.MavenPathParser;
 import org.sonatype.nexus.repository.maven.internal.Attributes;
+import org.sonatype.nexus.repository.maven.internal.PomAttributeBounds;
 import org.sonatype.nexus.repository.maven.internal.Constants;
 import org.sonatype.nexus.repository.maven.internal.DigestExtractor;
 import org.sonatype.nexus.repository.maven.internal.Maven2Format;
@@ -258,7 +259,7 @@ public class MetadataRebuildWorker
       metadataBuilder.addPlugin(getPluginPrefix(mavenPath,
               () -> content.assets().with(asset).download().openInputStream()),
           coordinates.getArtifactId(),
-          asset.component().get().attributes(Maven2Format.NAME).get(Attributes.P_POM_NAME, String.class));
+          pluginName(asset.component().get()));
     }
     catch (Exception e) {
       maybeRethrow(e);
@@ -266,6 +267,16 @@ public class MetadataRebuildWorker
       failures.add(new MetadataException(
           "Error processing maven plugin in " + repository.getName() + " path  " + asset.path(), e));
     }
+  }
+
+  /*
+   * CVE-2026-77121: the stored POM name may predate the write-side bound, so bound it before copying into metadata.
+   */
+  @VisibleForTesting
+  @Nullable
+  static String pluginName(final Component component) {
+    return PomAttributeBounds.boundedAttribute(component.attributes(Maven2Format.NAME), Attributes.P_POM_NAME,
+        PomAttributeBounds.MAX_POM_NAME_LENGTH);
   }
 
   /*

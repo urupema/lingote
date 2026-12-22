@@ -48,6 +48,7 @@ import org.sonatype.nexus.repository.maven.internal.MavenIndexPublisher;
 import org.sonatype.nexus.repository.maven.internal.filter.DuplicateDetectionStrategy;
 import org.sonatype.nexus.repository.view.Content;
 
+import com.google.common.annotations.VisibleForTesting;
 import com.google.common.io.Closer;
 import org.apache.maven.index.reader.IndexWriter;
 import org.apache.maven.index.reader.Record;
@@ -67,6 +68,10 @@ import static org.sonatype.nexus.repository.maven.internal.Attributes.P_CLASSIFI
 import static org.sonatype.nexus.repository.maven.internal.Attributes.P_PACKAGING;
 import static org.sonatype.nexus.repository.maven.internal.Attributes.P_POM_DESCRIPTION;
 import static org.sonatype.nexus.repository.maven.internal.Attributes.P_POM_NAME;
+import static org.sonatype.nexus.repository.maven.internal.PomAttributeBounds.MAX_POM_DESCRIPTION_LENGTH;
+import static org.sonatype.nexus.repository.maven.internal.PomAttributeBounds.MAX_POM_NAME_LENGTH;
+import static org.sonatype.nexus.repository.maven.internal.PomAttributeBounds.MAX_POM_PACKAGING_LENGTH;
+import static org.sonatype.nexus.repository.maven.internal.PomAttributeBounds.boundedAttribute;
 import static org.sonatype.nexus.repository.view.Content.CONTENT_LAST_MODIFIED;
 
 /**
@@ -203,7 +208,8 @@ public class MavenContentIndexPublisher
     return assetRecord;
   }
 
-  private void copyComponentAttributes(
+  @VisibleForTesting
+  static void copyComponentAttributes(
       final MavenPath mavenPath,
       final NestedAttributesMap componentFormatAttributes,
       final Record assetRecord)
@@ -211,16 +217,17 @@ public class MavenContentIndexPublisher
     Optional.ofNullable(componentFormatAttributes.get(P_BASE_VERSION))
         .ifPresent(baseVersion -> assetRecord.put(VERSION, baseVersion.toString()));
 
-    String packaging = ofNullable(componentFormatAttributes.get(P_PACKAGING))
-        .map(Object::toString)
+    // CVE-2026-77121: bound values that may have been stored unbounded before the write-side fix
+    String packaging = ofNullable(boundedAttribute(componentFormatAttributes, P_PACKAGING, MAX_POM_PACKAGING_LENGTH))
         .orElseGet(() -> pathExtension(mavenPath.getFileName()));
     assetRecord.put(PACKAGING, packaging);
 
-    assetRecord.put(NAME, ofNullable(componentFormatAttributes.get(P_POM_NAME))
-        .map(Object::toString).orElse(EMPTY));
+    assetRecord.put(NAME, ofNullable(boundedAttribute(componentFormatAttributes, P_POM_NAME, MAX_POM_NAME_LENGTH))
+        .orElse(EMPTY));
 
     assetRecord.put(NAME,
-        ofNullable(componentFormatAttributes.get(P_POM_DESCRIPTION)).map(Object::toString).orElse(EMPTY));
+        ofNullable(boundedAttribute(componentFormatAttributes, P_POM_DESCRIPTION, MAX_POM_DESCRIPTION_LENGTH))
+            .orElse(EMPTY));
   }
 
   private void copyBlobAttributes(final FluentAsset asset, final Record assetRecord) {

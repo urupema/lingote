@@ -16,9 +16,11 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 
+import org.sonatype.nexus.common.collect.NestedAttributesMap;
 import org.sonatype.nexus.content.maven.store.Maven2ComponentData;
 import org.sonatype.nexus.content.maven.store.Maven2ComponentStore;
 import org.sonatype.nexus.repository.content.Component;
+import org.sonatype.nexus.repository.maven.internal.PomAttributeBounds;
 import org.sonatype.nexus.repository.content.fluent.FluentAsset;
 import org.sonatype.nexus.repository.content.fluent.FluentComponent;
 import org.sonatype.nexus.repository.maven.MavenPath;
@@ -54,6 +56,18 @@ final class MavenAttributesHelper
 {
   private static final String JAR = "jar";
 
+  /**
+   * Upper bounds for POM-derived component attributes (CVE-2026-77121). Unbounded values are persisted into the
+   * component attributes and later loaded for every browse/search listing, so a single abusive POM could make those
+   * listings fail permanently. Values above the bound are truncated rather than rejected so the artifact remains
+   * deployable and coordinates are unaffected.
+   */
+  static final int MAX_POM_NAME_LENGTH = PomAttributeBounds.MAX_POM_NAME_LENGTH;
+
+  static final int MAX_POM_DESCRIPTION_LENGTH = PomAttributeBounds.MAX_POM_DESCRIPTION_LENGTH;
+
+  static final int MAX_POM_PACKAGING_LENGTH = PomAttributeBounds.MAX_POM_PACKAGING_LENGTH;
+
   private MavenAttributesHelper() {
     //no-op
   }
@@ -73,10 +87,13 @@ final class MavenAttributesHelper
     mavenAttributes.put(P_EXTENSION, coordinates.getExtension());
 
     optionalModel.ifPresent(model -> {
-      mavenAttributes.put(P_PACKAGING, getPackaging(model));
-      ofNullable(model.getName()).ifPresent(name -> mavenAttributes.put(P_POM_NAME, name));
-      ofNullable(model.getDescription()).ifPresent(desc -> mavenAttributes.put(P_POM_DESCRIPTION, desc));
+      mavenAttributes.put(P_PACKAGING, bound(getPackaging(model), MAX_POM_PACKAGING_LENGTH));
+      ofNullable(model.getName())
+          .ifPresent(name -> mavenAttributes.put(P_POM_NAME, bound(name, MAX_POM_NAME_LENGTH)));
+      ofNullable(model.getDescription())
+          .ifPresent(desc -> mavenAttributes.put(P_POM_DESCRIPTION, bound(desc, MAX_POM_DESCRIPTION_LENGTH)));
     });
+    repairStoredPomAttributes(component, mavenAttributes);
 
     component.attributes(OVERLAY, NAME, mavenAttributes);
     fillInBaseVersionColumn(componentStore, component, repositoryId, coordinates.getBaseVersion());
@@ -94,6 +111,22 @@ final class MavenAttributesHelper
       mavenAttributes.put(P_EXTENSION, coordinates.getExtension());
     }
     asset.attributes(OVERLAY, NAME, mavenAttributes);
+  }
+
+  /**
+   * OVERLAY keeps previously stored keys the new POM does not provide, so an oversized value written before the
+   * CVE-2026-77121 fix would survive a re-deploy. Bound any such stored value so touching the component repairs it.
+   */
+  private static void repairStoredPomAttributes(final FluentComponent component, final Map<String, String> update) {
+    NestedAttributesMap stored = component.attributes(NAME);
+    if (stored == null) {
+      return;
+    }
+    PomAttributeBounds.oversizedRepairs(stored).forEach(update::putIfAbsent);
+  }
+
+  static String bound(final String value, final int maxLength) {
+    return PomAttributeBounds.bound(value, maxLength);
   }
 
   static String getPackaging(final Model model) {

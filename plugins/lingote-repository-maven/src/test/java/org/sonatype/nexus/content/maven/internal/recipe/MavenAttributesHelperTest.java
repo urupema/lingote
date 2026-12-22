@@ -166,6 +166,92 @@ public class MavenAttributesHelperTest
     assertThat(map, hasEntry(P_PACKAGING, "jar"));
   }
 
+  @Test
+  public void shouldBoundOversizedPomMetadataFields() {
+    mockComponent();
+    String huge = repeat('x', 5_000_000);
+    when(model.getPackaging()).thenReturn(huge);
+    when(model.getName()).thenReturn(huge);
+    when(model.getDescription()).thenReturn(huge);
+
+    MavenAttributesHelper.setMavenAttributes(componentStore, fluentComponent, coordinates, Optional.of(model), 1);
+
+    verify(fluentComponent).attributes(eq(OVERLAY), eq(NAME), attributesValueCaptor.capture());
+    Map<String, String> map = attributesValueCaptor.getValue();
+    assertThat(map.get(P_POM_NAME).length(), is(MavenAttributesHelper.MAX_POM_NAME_LENGTH));
+    assertThat(map.get(P_POM_DESCRIPTION).length(), is(MavenAttributesHelper.MAX_POM_DESCRIPTION_LENGTH));
+    assertThat(map.get(P_PACKAGING).length(), is(MavenAttributesHelper.MAX_POM_PACKAGING_LENGTH));
+  }
+
+  @Test
+  public void shouldKeepPomMetadataAtLimitUnchanged() {
+    mockComponent();
+    String name = repeat('n', MavenAttributesHelper.MAX_POM_NAME_LENGTH);
+    String desc = repeat('d', MavenAttributesHelper.MAX_POM_DESCRIPTION_LENGTH);
+    when(model.getPackaging()).thenReturn("bundle");
+    when(model.getName()).thenReturn(name);
+    when(model.getDescription()).thenReturn(desc);
+
+    MavenAttributesHelper.setMavenAttributes(componentStore, fluentComponent, coordinates, Optional.of(model), 1);
+
+    verify(fluentComponent).attributes(eq(OVERLAY), eq(NAME), attributesValueCaptor.capture());
+    Map<String, String> map = attributesValueCaptor.getValue();
+    assertThat(map, hasEntry(P_POM_NAME, name));
+    assertThat(map, hasEntry(P_POM_DESCRIPTION, desc));
+    assertThat(map, hasEntry(P_PACKAGING, "bundle"));
+  }
+
+  @Test
+  public void shouldNotSplitSurrogatePairWhenTruncating() {
+    mockComponent();
+    // emoji (surrogate pair) straddling the limit boundary
+    String name = repeat('a', MavenAttributesHelper.MAX_POM_NAME_LENGTH - 1) + "\uD83D\uDE00tail";
+    when(model.getName()).thenReturn(name);
+
+    MavenAttributesHelper.setMavenAttributes(componentStore, fluentComponent, coordinates, Optional.of(model), 1);
+
+    verify(fluentComponent).attributes(eq(OVERLAY), eq(NAME), attributesValueCaptor.capture());
+    String stored = attributesValueCaptor.getValue().get(P_POM_NAME);
+    assertThat(stored, is(repeat('a', MavenAttributesHelper.MAX_POM_NAME_LENGTH - 1)));
+  }
+
+  @Test
+  public void shouldRepairPreviouslyStoredOversizedPomFieldsOnRedeploy() {
+    mockComponent();
+    String huge = repeat('x', 5_000_000);
+    NestedAttributesMap stored = aNestedAttributesMap();
+    stored.set(P_POM_NAME, huge);
+    stored.set(P_POM_DESCRIPTION, huge);
+    when(fluentComponent.attributes(NAME)).thenReturn(stored);
+    // new POM provides neither name nor description, so OVERLAY alone would keep the oversized values
+
+    MavenAttributesHelper.setMavenAttributes(componentStore, fluentComponent, coordinates, Optional.of(model), 1);
+
+    verify(fluentComponent).attributes(eq(OVERLAY), eq(NAME), attributesValueCaptor.capture());
+    Map<String, String> map = attributesValueCaptor.getValue();
+    assertThat(map.get(P_POM_NAME).length(), is(MavenAttributesHelper.MAX_POM_NAME_LENGTH));
+    assertThat(map.get(P_POM_DESCRIPTION).length(), is(MavenAttributesHelper.MAX_POM_DESCRIPTION_LENGTH));
+  }
+
+  @Test
+  public void shouldNotTouchPreviouslyStoredPomFieldsWithinLimit() {
+    mockComponent();
+    NestedAttributesMap stored = aNestedAttributesMap();
+    stored.set(P_POM_NAME, "old name");
+    when(fluentComponent.attributes(NAME)).thenReturn(stored);
+
+    MavenAttributesHelper.setMavenAttributes(componentStore, fluentComponent, coordinates, Optional.of(model), 1);
+
+    verify(fluentComponent).attributes(eq(OVERLAY), eq(NAME), attributesValueCaptor.capture());
+    assertFalse(attributesValueCaptor.getValue().containsKey(P_POM_NAME));
+  }
+
+  private static String repeat(final char c, final int n) {
+    char[] chars = new char[n];
+    java.util.Arrays.fill(chars, c);
+    return new String(chars);
+  }
+
   private void assertGroupArtifactVersionSet(final int mapSize, final Map<String, String> map) {
     assertThat(map.size(), is(mapSize));
     assertThat(map, hasEntry(P_GROUP_ID, coordinates.getGroupId()));
