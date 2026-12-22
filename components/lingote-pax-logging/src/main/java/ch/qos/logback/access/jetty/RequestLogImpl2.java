@@ -12,16 +12,149 @@
  */
 package ch.qos.logback.access.jetty;
 
+import java.io.File;
+import java.util.Iterator;
+
+import org.sonatype.nexus.pax.logging.access.AccessConfigurator;
+import org.sonatype.nexus.pax.logging.access.AccessEvent;
+
+import ch.qos.logback.core.Appender;
+import ch.qos.logback.core.ContextBase;
+import ch.qos.logback.core.joran.spi.JoranException;
+import ch.qos.logback.core.spi.AppenderAttachable;
+import ch.qos.logback.core.spi.AppenderAttachableImpl;
+import ch.qos.logback.core.status.ErrorStatus;
+import ch.qos.logback.core.util.StatusPrinter2;
+import org.eclipse.jetty.server.Request;
+import org.eclipse.jetty.server.RequestLog;
+import org.eclipse.jetty.server.Response;
 import org.eclipse.jetty.util.component.LifeCycle;
 
 /**
- * Adapt Logback {@link RequestLogImpl} to Jetty {@link LifeCycle} for support of Jetty 9.3+.
+ * Jetty 9 request log configured from logback-access.xml. Keeps the class name referenced by jetty-requestlog.xml;
+ * logback-access 2.x only supports Jakarta servlet containers.
  *
  * @since 3.0
  */
 public class RequestLogImpl2
-  extends RequestLogImpl
-  implements LifeCycle
+    extends ContextBase
+    implements RequestLog, LifeCycle, AppenderAttachable<AccessEvent>
 {
-  // FIXME: remove when http://jira.qos.ch/browse/LOGBACK-1052 is fixed and new logback is released
+  private final AppenderAttachableImpl<AccessEvent> appenders = new AppenderAttachableImpl<>();
+
+  private String fileName;
+
+  private boolean quiet;
+
+  public void setFileName(final String fileName) {
+    this.fileName = fileName;
+  }
+
+  public void setQuiet(final boolean quiet) {
+    this.quiet = quiet;
+  }
+
+  @Override
+  public void log(final Request request, final Response response) {
+    appenders.appendLoopOnAppenders(new AccessEvent(request, response));
+  }
+
+  @Override
+  public void start() {
+    setName("LogbackRequestLog");
+    File file = fileName == null ? null : new File(fileName);
+    if (file == null || !file.isFile()) {
+      getStatusManager().add(new ErrorStatus("Could not find logback-access configuration file [" + fileName + "]", this));
+    }
+    else {
+      AccessConfigurator configurator = new AccessConfigurator();
+      configurator.setContext(this);
+      try {
+        configurator.doConfigure(file);
+      }
+      catch (JoranException e) {
+        getStatusManager().add(new ErrorStatus("Failed to configure request log from [" + fileName + "]", this, e));
+      }
+    }
+    if (!quiet) {
+      new StatusPrinter2().print(this);
+    }
+    super.start();
+  }
+
+  @Override
+  public void stop() {
+    appenders.detachAndStopAllAppenders();
+    super.stop();
+  }
+
+  @Override
+  public boolean isRunning() {
+    return isStarted();
+  }
+
+  @Override
+  public boolean isStarting() {
+    return false;
+  }
+
+  @Override
+  public boolean isStopping() {
+    return false;
+  }
+
+  @Override
+  public boolean isStopped() {
+    return !isStarted();
+  }
+
+  @Override
+  public boolean isFailed() {
+    return false;
+  }
+
+  @Override
+  public void addLifeCycleListener(final LifeCycle.Listener listener) {
+    // listeners are not used by RequestLogHandler
+  }
+
+  @Override
+  public void removeLifeCycleListener(final LifeCycle.Listener listener) {
+    // listeners are not used by RequestLogHandler
+  }
+
+  @Override
+  public void addAppender(final Appender<AccessEvent> appender) {
+    appenders.addAppender(appender);
+  }
+
+  @Override
+  public Iterator<Appender<AccessEvent>> iteratorForAppenders() {
+    return appenders.iteratorForAppenders();
+  }
+
+  @Override
+  public Appender<AccessEvent> getAppender(final String name) {
+    return appenders.getAppender(name);
+  }
+
+  @Override
+  public boolean isAttached(final Appender<AccessEvent> appender) {
+    return appenders.isAttached(appender);
+  }
+
+  @Override
+  public void detachAndStopAllAppenders() {
+    appenders.detachAndStopAllAppenders();
+  }
+
+  @Override
+  public boolean detachAppender(final Appender<AccessEvent> appender) {
+    return appenders.detachAppender(appender);
+  }
+
+  @Override
+  public boolean detachAppender(final String name) {
+    return appenders.detachAppender(name);
+  }
 }

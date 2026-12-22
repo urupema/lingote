@@ -149,7 +149,7 @@ public class RemoteTimeBasedRollingPolicyTest
 
   @After
   public void tearDown() {
-    System.getProperties().clear();
+    System.clearProperty("karaf.data");
   }
 
   private Boolean IdleExecutor() {

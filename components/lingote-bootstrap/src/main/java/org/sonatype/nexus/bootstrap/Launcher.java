@@ -21,13 +21,13 @@ import javax.annotation.Nullable;
 import org.sonatype.nexus.bootstrap.internal.ShutdownHelper;
 import org.sonatype.nexus.bootstrap.internal.TemporaryDirectory;
 import org.sonatype.nexus.bootstrap.jetty.JettyServer;
+import org.sonatype.nexus.logging.task.LogbackContextHolder;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.LoggerContext;
 import org.slf4j.ILoggerFactory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.slf4j.impl.StaticLoggerBinder;
 import uk.org.lidalia.sysoutslf4j.context.SysOutOverSLF4J;
 
 /**
@@ -206,6 +206,6 @@ public class Launcher
     if (factory instanceof LoggerContext) {
       return (LoggerContext) factory;
     }
-    return (LoggerContext) StaticLoggerBinder.getSingleton().getLoggerFactory();
+    return LogbackContextHolder.get();
   }
 }

@@ -660,3 +660,22 @@ for the with-component and without-component fixtures. Verification:
 components/lingote-repository-content test
 -Dtest=UnversionedAssetDAOTest#testAssetRecordsExist` — BUILD SUCCESS, 1 test
 passed. The remote full build rerun still has no result; Trivy remains red.
+
+## Logback dependency migration update (2026-12-22)
+
+- Continued the migration without fetching upstream. Updated managed SLF4J,
+  Logback and Pax Logging to 2.0.18, 1.5.34 and 2.3.4.
+- Replaced the removed `logback-access` Jetty 9 integration with a local
+  `RequestLog` adapter and access-event/configuration classes.
+- Connected task logging to the real Logback `LoggerContext` owned by Pax
+  Logging through an OSGi service. Added a standalone context path for existing
+  non-OSGi tests. The context bridge test first failed against a stub, then
+  passed after implementation.
+- Focused checks passed: task logging 33/33 tests; Pax logging 18/18 tests.
+  The broader 34-module Maven test reactor passed, and
+  `./mvnw --batch-mode --no-transfer-progress -o -Dpublic -DskipTests install
+  -pl assemblies/lingote-base-template -am` passed for 89 modules.
+- The generated base-template ZIP passed `unzip -t` and contains both updated
+  logging bundles. Docker is unavailable here, so an actual container startup
+  smoke test could not be run. GitHub Trivy has not rerun yet; keep merge
+  blocked until its findings are reviewed.

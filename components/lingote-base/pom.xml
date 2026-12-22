@@ -29,6 +29,11 @@
 
   <dependencies>
     <dependency>
+      <groupId>org.sonatype.nexus</groupId>
+      <artifactId>lingote-task-logging</artifactId>
+    </dependency>
+
+    <dependency>
       <groupId>org.apache.karaf.jaas</groupId>
       <artifactId>org.apache.karaf.jaas.boot</artifactId>
       <scope>provided</scope>

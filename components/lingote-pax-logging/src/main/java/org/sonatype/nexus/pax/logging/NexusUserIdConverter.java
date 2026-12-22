@@ -12,8 +12,7 @@
  */
 package org.sonatype.nexus.pax.logging;
 
-import ch.qos.logback.access.pattern.AccessConverter;
-import ch.qos.logback.access.spi.IAccessEvent;
+import org.sonatype.nexus.pax.logging.access.AccessConverter;
 
 /**
  * Converter for the request attribute named by {@link #ATTR_USER_ID}
@@ -30,8 +29,8 @@ public class NexusUserIdConverter
    */
   private static final String ATTR_USER_ID = "nexus.user.id";
 
-  public String convert(IAccessEvent accessEvent) {
-    return accessEvent.getAttribute(ATTR_USER_ID);
+  public NexusUserIdConverter() {
+    super((event, option) -> event.getAttribute(ATTR_USER_ID));
   }
 }
 
