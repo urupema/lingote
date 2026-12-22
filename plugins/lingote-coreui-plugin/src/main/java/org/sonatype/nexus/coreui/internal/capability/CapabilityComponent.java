@@ -47,8 +47,10 @@ import org.sonatype.nexus.validation.group.Update;
 import com.codahale.metrics.annotation.ExceptionMetered;
 import com.codahale.metrics.annotation.Timed;
 import com.google.common.collect.ImmutableMap;
+import com.google.common.collect.ImmutableSet;
 import com.softwarementors.extjs.djn.config.annotations.DirectAction;
 import com.softwarementors.extjs.djn.config.annotations.DirectMethod;
+import org.apache.shiro.SecurityUtils;
 import org.apache.shiro.authz.annotation.RequiresAuthentication;
 import org.apache.shiro.authz.annotation.RequiresPermissions;
 
@@ -75,6 +77,14 @@ public class CapabilityComponent
   private static final CapabilityReferenceFilter ALL_CREATED = capabilities().includeNotExposed();
 
   private static final CapabilityReferenceFilter ALL_ACTIVE = capabilities().includeNotExposed().active();
+
+  static final String SENSITIVE_TYPE_PERMISSION = "nexus:settings:update";
+
+  /**
+   * Capability types able to change security configuration (Default Role grants a role to every authenticated
+   * user); creating, updating, enabling or disabling them additionally requires {@link #SENSITIVE_TYPE_PERMISSION}.
+   */
+  static final Set<String> SENSITIVE_TYPES = ImmutableSet.of("defaultrole");
 
   private final CapabilityDescriptorRegistry capabilityDescriptorRegistry;
 
@@ -130,6 +140,7 @@ public class CapabilityComponent
   @RequiresPermissions("nexus:capabilities:create")
   @Validate(groups = {Create.class, Default.class})
   public CapabilityXO create(final @NotNull @Valid CapabilityXO capabilityXO) {
+    checkSensitiveType(capabilityXO.getTypeId());
     return asCapability(capabilityRegistry.add(capabilityType(capabilityXO.getTypeId()), capabilityXO.getEnabled(),
         capabilityXO.getNotes(), capabilityXO.getProperties()));
   }
@@ -148,6 +159,7 @@ public class CapabilityComponent
   @Validate(groups = {Update.class, Default.class})
   public CapabilityXO update(final @NotNull @Valid CapabilityXO capabilityXO) {
     CapabilityReference capabilityReference = capabilityRegistry.get(capabilityIdentity(capabilityXO.getId()));
+    checkSensitiveType(capabilityReference);
     return asCapability(capabilityRegistry.update(capabilityIdentity(capabilityXO.getId()), capabilityXO.getEnabled(),
         capabilityXO.getNotes(),
         unfilterProperties(capabilityXO.getProperties(), capabilityReference.context().properties())));
@@ -197,6 +209,7 @@ public class CapabilityComponent
   @RequiresPermissions("nexus:capabilities:update")
   @Validate
   public void enable(final @NotEmpty String id) {
+    checkSensitiveType(capabilityRegistry.get(capabilityIdentity(id)));
     capabilityRegistry.enable(capabilityIdentity(id));
   }
 
@@ -219,6 +232,18 @@ public class CapabilityComponent
         capabilityRegistry.get(ALL_CREATED).stream().map(this::capabilityToType).collect(toSet()),
         "capabilityActiveTypes",
         capabilityRegistry.get(ALL_ACTIVE).stream().map(this::capabilityToType).collect(toSet()));
+  }
+
+  private static void checkSensitiveType(final CapabilityReference reference) {
+    if (reference != null && reference.context().type() != null) {
+      checkSensitiveType(reference.context().type().toString());
+    }
+  }
+
+  private static void checkSensitiveType(final String type) {
+    if (type != null && SENSITIVE_TYPES.contains(type)) {
+      SecurityUtils.getSubject().checkPermission(SENSITIVE_TYPE_PERMISSION);
+    }
   }
 
   private String capabilityToType(final CapabilityReference capabilityReference) {

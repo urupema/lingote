@@ -15,6 +15,7 @@ package org.sonatype.nexus.capability.internal;
 import java.util.Collection;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import javax.inject.Inject;
@@ -36,6 +37,8 @@ import org.sonatype.nexus.capability.CapabilityRegistry;
 import org.sonatype.nexus.common.app.FeatureFlag;
 import org.sonatype.nexus.rest.Resource;
 
+import com.google.common.collect.ImmutableSet;
+import org.apache.shiro.SecurityUtils;
 import org.apache.shiro.authz.annotation.RequiresPermissions;
 
 import static com.google.common.base.Preconditions.checkNotNull;
@@ -59,6 +62,14 @@ public class CapabilityResource implements Resource
   static final String PASSWORD_PLACEHOLDER = "#~NXRM~PLACEHOLDER~PASSWORD~#";
 
   static final String RESOURCE_URI = "internal/capabilities";
+
+  static final String SENSITIVE_TYPE_PERMISSION = "nexus:settings:update";
+
+  /**
+   * Capability types able to change security configuration (e.g. grant roles); managing them requires
+   * {@link #SENSITIVE_TYPE_PERMISSION} in addition to the capability permission.
+   */
+  static final Set<String> SENSITIVE_TYPES = ImmutableSet.of("defaultrole");
 
   private final CapabilityRegistry registry;
 
@@ -92,6 +103,7 @@ public class CapabilityResource implements Resource
   @POST
   @RequiresPermissions("nexus:capabilities:create")
   public CapabilityDTO create(final CapabilityDTO capability) {
+    checkSensitiveType(capability.getType());
     return new CapabilityDTO(registry.add(
             capabilityType(capability.getType()),
             capability.isEnabled(),
@@ -105,6 +117,10 @@ public class CapabilityResource implements Resource
   @RequiresPermissions("nexus:capabilities:update")
   public void update(@PathParam("capabilityId") final String capabilityId, final CapabilityDTO capabilityDto) {
     CapabilityReference reference = registry.get(CapabilityIdentity.capabilityIdentity(capabilityId));
+    checkSensitiveType(reference);
+    if (!capabilityId.equals(capabilityDto.getId())) {
+      checkSensitiveType(registry.get(capabilityIdentity(capabilityDto.getId())));
+    }
     registry.update(
         capabilityIdentity(capabilityDto.getId()),
         capabilityDto.isEnabled(),
@@ -118,6 +134,18 @@ public class CapabilityResource implements Resource
   @RequiresPermissions("nexus:capabilities:delete")
   public void delete(@PathParam("capabilityId") final String capabilityId) {
     registry.remove(capabilityIdentity(capabilityId));
+  }
+
+  private static void checkSensitiveType(final CapabilityReference reference) {
+    if (reference != null) {
+      checkSensitiveType(reference.context().type().toString());
+    }
+  }
+
+  private static void checkSensitiveType(final String type) {
+    if (type != null && SENSITIVE_TYPES.contains(type)) {
+      SecurityUtils.getSubject().checkPermission(SENSITIVE_TYPE_PERMISSION);
+    }
   }
 
   private static Map<String, String> unfilterProperties(
