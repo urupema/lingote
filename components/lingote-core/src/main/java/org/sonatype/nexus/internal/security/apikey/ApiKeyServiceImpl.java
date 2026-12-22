@@ -207,7 +207,10 @@ public class ApiKeyServiceImpl
   public void on(final UserPrincipalsExpired event) {
     final String userId = event.getUserId();
     if (userId != null) {
-      deleteApiKeys(new SimplePrincipalCollection(userId, event.getSource()));
+      // the event carries the UserManager source, but keys are persisted under the authentication realm name;
+      // resolve it so keys of the removed user really are deleted (and cannot be reused by a re-created user)
+      String realmName = principalsHelper.findAuthenticationRealmName(event.getSource()).orElse(event.getSource());
+      deleteApiKeys(new SimplePrincipalCollection(userId, realmName));
     }
     else {
       purgeApiKeys();

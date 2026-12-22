@@ -13,6 +13,7 @@
 package org.sonatype.nexus.security;
 
 import java.util.List;
+import java.util.Optional;
 
 import javax.inject.Inject;
 import javax.inject.Named;
@@ -77,6 +78,22 @@ public class UserPrincipalsHelper
       }
     }
     throw new UserNotFoundException(userId);
+  }
+
+  /**
+   * Returns the authentication realm name of the {@link UserManager} with the given source, if one is registered.
+   *
+   * @param source UserManager source (e.g. {@code default})
+   */
+  public Optional<String> findAuthenticationRealmName(final String source) {
+    if (source == null) {
+      return Optional.empty();
+    }
+    return userManagers.stream()
+        .filter(userManager -> source.equals(userManager.getSource()))
+        .map(UserManager::getAuthenticationRealmName)
+        .filter(realmName -> realmName != null)
+        .findFirst();
   }
 
   /**
