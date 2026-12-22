@@ -102,6 +102,9 @@ public class RepositoryUiService
 
   private final TaskScheduler taskScheduler;
 
+  private static final java.util.regex.Pattern FACET_TYPE_NAME =
+      java.util.regex.Pattern.compile("org\\.sonatype\\.nexus(\\.[a-z][a-z0-9_]*)*\\.[A-Z][A-Za-z0-9_]*Facet");
+
   private final GlobalComponentLookupHelper typeLookup;
 
   private final List<Format> formats;
@@ -473,8 +476,10 @@ public class RepositoryUiService
       String type = parameters.getFilter("type");
       configurations = filterIn(configurations, type, this::getType);
 
-      List<Class<Facet>> facetTypes = toFacetList(parameters.getFilter("facets"));
-      if (!facetTypes.isEmpty()) {
+      String facets = parameters.getFilter("facets");
+      List<Class<? extends Facet>> facetTypes = toFacetList(facets);
+      if (StringUtils.isNotBlank(facets)) {
+        // requested-but-unresolvable facets match nothing, same as a facet that is simply not attached
         configurations = configurations.stream()
             .filter(configuration -> Optional.ofNullable(repositoryManager.get(configuration.getRepositoryName()))
                 .map(repositoryHasAnyFacet(facetTypes))
@@ -500,9 +505,9 @@ public class RepositoryUiService
     return configurations;
   }
 
-  private Function<Repository, Boolean> repositoryHasAnyFacet(final List<Class<Facet>> facetTypes) {
+  private Function<Repository, Boolean> repositoryHasAnyFacet(final List<Class<? extends Facet>> facetTypes) {
     return repository -> {
-      for (Class<Facet> facetType : facetTypes) {
+      for (Class<? extends Facet> facetType : facetTypes) {
         try {
           repository.facet(facetType);
           return true;
@@ -515,14 +520,21 @@ public class RepositoryUiService
     };
   }
 
-  private List<Class<Facet>> toFacetList(final String facets) {
+  /**
+   * Resolves client-supplied facet names. Input is untrusted (this endpoint is reachable anonymously), so only names
+   * shaped like a Nexus facet type are handed to the class loader, and only actual {@link Facet} subtypes are kept.
+   * Anything else is dropped silently so the response does not reveal whether a class exists.
+   */
+  private List<Class<? extends Facet>> toFacetList(final String facets) {
     if (facets == null) {
       return Collections.emptyList();
     }
-    return Arrays.asList(facets.split(",")).stream()
-        .filter(StringUtils::isNotBlank)
+    return Arrays.stream(facets.split(","))
+        .map(String::trim)
+        .filter(name -> FACET_TYPE_NAME.matcher(name).matches())
         .map(typeLookup::type)
-        .map(clazz -> (Class<Facet>) clazz)
+        .filter(type -> type != null && type != Facet.class && Facet.class.isAssignableFrom(type))
+        .<Class<? extends Facet>>map(type -> type.asSubclass(Facet.class))
         .collect(Collectors.toList());
   }
 
