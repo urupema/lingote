@@ -25,6 +25,7 @@ import javax.servlet.http.HttpServletResponse;
 
 import org.sonatype.goodies.common.Time;
 import org.sonatype.nexus.common.app.BaseUrlHolder;
+import org.sonatype.nexus.internal.web.EnvironmentFilter;
 import org.sonatype.nexus.servlet.ServletHelper;
 import org.sonatype.nexus.servlet.XFrameOptions;
 import org.sonatype.nexus.webresources.WebResource;
@@ -149,7 +150,9 @@ public class WebResourceServlet
 
     // set max-age if cacheable
     if (resource.isCacheable()) {
-      response.setHeader(CACHE_CONTROL, "max-age=" + maxAgeSeconds);
+      // host-derived content must only be cached by the requesting browser, never by shared caches
+      boolean hostDerived = Boolean.TRUE.equals(request.getAttribute(EnvironmentFilter.HOST_DERIVED_BASE_URL));
+      response.setHeader(CACHE_CONTROL, (hostDerived ? "private, max-age=" : "max-age=") + maxAgeSeconds);
     }
     else {
       ServletHelper.addNoCacheResponseHeaders(response);

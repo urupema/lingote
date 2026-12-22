@@ -171,6 +171,37 @@ public class BaseUrlManagerImplTest
     assertThat(underTest.detectUrl(), equalTo("https://nexus.example.com"));
   }
 
+  @Test
+  public void malformedHostWithoutBaseUrlIsNotTrusted() {
+    stubRequest("http://evil.invalid\"><script>/nexus", "/nexus");
+    assertThat(underTest.detectUrl(), nullValue());
+  }
+
+  @Test
+  public void wellFormedHostWithoutBaseUrlIsUsed() {
+    stubRequest("http://nexus.example.com:8081/nexus", "/nexus");
+    assertThat(underTest.detectUrl(), equalTo("http://nexus.example.com:8081/nexus"));
+  }
+
+  @Test
+  public void ipv6HostWithoutBaseUrlIsUsed() {
+    stubRequest("http://[::1]:8081", "");
+    assertThat(underTest.detectUrl(), equalTo("http://[::1]:8081"));
+  }
+
+  @Test
+  public void undetectableUrlClearsPreviouslyHeldUrl() {
+    org.sonatype.nexus.common.app.BaseUrlHolder.set("http://stale.example.com", ".");
+    try {
+      stubRequest("http://evil.invalid\"><script>", "");
+      underTest.detectAndHoldUrl();
+      assertThat(org.sonatype.nexus.common.app.BaseUrlHolder.isSet(), equalTo(false));
+    }
+    finally {
+      org.sonatype.nexus.common.app.BaseUrlHolder.unset();
+    }
+  }
+
   void stubRequest(String base, String context) {
     when(requestProvider.get()).thenReturn(request);
     when(request.getRequestURL()).thenReturn(new StringBuffer(base + ENCODED_NUGET_QUERY));

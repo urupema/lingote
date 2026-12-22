@@ -114,6 +114,11 @@ public class BaseUrlManagerImpl
         log.debug("Ignoring untrusted request host for base-url: {}", detected);
         return this.url;
       }
+      // without a configured base-url, refuse authorities that are not plain host[:port] values
+      if (Strings.isNullOrEmpty(this.url) && !wellFormedAuthority(detected)) {
+        log.debug("Ignoring malformed request host for base-url: {}", detected);
+        return null;
+      }
       return detected;
     }
 
@@ -165,6 +170,21 @@ public class BaseUrlManagerImpl
     }
   }
 
+  private static final java.util.regex.Pattern HOST_PATTERN = java.util.regex.Pattern.compile(
+      "(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*\\.?"
+          + "|\\[[0-9A-Fa-f:.]+\\]");
+
+  private static boolean wellFormedAuthority(final String candidate) {
+    try {
+      java.net.URI uri = new java.net.URI(candidate);
+      String host = uri.getHost();
+      return host != null && uri.getUserInfo() == null && HOST_PATTERN.matcher(host).matches();
+    }
+    catch (java.net.URISyntaxException e) {
+      return false;
+    }
+  }
+
   private static int port(final java.net.URI uri) {
     if (uri.getPort() != -1) {
       return uri.getPort();
@@ -209,6 +229,10 @@ public class BaseUrlManagerImpl
     String url = detectUrl();
     if (url != null) {
       BaseUrlHolder.set(url, detectRelativePath());
+    }
+    else {
+      // never leave a value from an earlier request on this (pooled) thread
+      BaseUrlHolder.unset();
     }
   }
 }
