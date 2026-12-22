@@ -37,6 +37,8 @@ public class ChangeAdminPasswordOnboardingItem
   extends ComponentSupport
   implements OnboardingItem
 {
+  public static final String TYPE = "ChangeAdminPassword";
+
   private final SecuritySystem securitySystem;
 
   @Inject
@@ -46,7 +48,7 @@ public class ChangeAdminPasswordOnboardingItem
 
   @Override
   public String getType() {
-    return "ChangeAdminPassword";
+    return TYPE;
   }
 
   @Override

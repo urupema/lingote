@@ -12,10 +12,14 @@
  */
 package org.sonatype.nexus.onboarding.internal;
 
+import java.util.Collections;
+
 import javax.validation.ConstraintViolationException;
+import javax.ws.rs.WebApplicationException;
 
 import org.sonatype.goodies.testsupport.TestSupport;
 import org.sonatype.nexus.common.app.ApplicationDirectories;
+import org.sonatype.nexus.onboarding.OnboardingItem;
 import org.sonatype.nexus.onboarding.OnboardingManager;
 import org.sonatype.nexus.security.SecuritySystem;
 import org.sonatype.nexus.security.config.AdminPasswordFileManager;
@@ -25,12 +29,20 @@ import com.google.inject.AbstractModule;
 import com.google.inject.Guice;
 import org.junit.Before;
 import org.junit.Test;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.Assert.fail;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.sonatype.nexus.onboarding.internal.OnboardingResource.PASSWORD_REQUIRED;
 
 public class OnboardingResourceTest
@@ -64,11 +76,98 @@ public class OnboardingResourceTest
     }).getInstance(OnboardingResource.class);
   }
 
+  private void onboardingActive(final boolean active) {
+    if (active) {
+      OnboardingItem item = mock(OnboardingItem.class);
+      when(item.getType()).thenReturn("ChangeAdminPassword");
+      when(onboardingManager.getOnboardingItems()).thenReturn(Collections.singletonList(item));
+    }
+    else {
+      when(onboardingManager.getOnboardingItems()).thenReturn(Collections.emptyList());
+    }
+  }
+
   @Test
   public void testChangeAdminPassword() throws Exception {
+    onboardingActive(true);
+
     underTest.changeAdminPassword("newpass");
 
     verify(securitySystem).changePassword("admin", "newpass", false);
+    verify(adminPasswordFileManager).removeFile();
+  }
+
+  @Test
+  public void testChangeAdminPassword_rejectedWhenOnboardingCompleted() throws Exception {
+    onboardingActive(false);
+
+    try {
+      underTest.changeAdminPassword("newpass");
+      fail("password change must be rejected once onboarding is complete");
+    }
+    catch (WebApplicationException e) {
+      assertThat(e.getResponse().getStatus(), is(403));
+    }
+    verify(securitySystem, never()).changePassword(anyString(), anyString(), anyBoolean());
+    verify(adminPasswordFileManager, never()).removeFile();
+  }
+
+  @Test
+  public void testChangeAdminPassword_rejectedWhenOnlyOtherItemsActive() throws Exception {
+    OnboardingItem other = mock(OnboardingItem.class);
+    when(other.getType()).thenReturn("ConfigureAnonymousAccess");
+    when(onboardingManager.getOnboardingItems()).thenReturn(Collections.singletonList(other));
+    // a lingering admin.password artifact must not be sufficient
+    when(adminPasswordFileManager.exists()).thenReturn(true);
+
+    try {
+      underTest.changeAdminPassword("newpass");
+      fail("password change must require the live ChangeAdminPassword onboarding state");
+    }
+    catch (WebApplicationException e) {
+      assertThat(e.getResponse().getStatus(), is(403));
+    }
+    verify(securitySystem, never()).changePassword(anyString(), anyString(), anyBoolean());
+  }
+
+  @Test
+  public void testChangeAdminPassword_stateCheckedBeforeMutation() throws Exception {
+    onboardingActive(true);
+
+    underTest.changeAdminPassword("newpass");
+
+    InOrder order = inOrder(onboardingManager, securitySystem, adminPasswordFileManager);
+    order.verify(onboardingManager).getOnboardingItems();
+    order.verify(securitySystem).changePassword("admin", "newpass", false);
+    order.verify(adminPasswordFileManager).removeFile();
+  }
+
+  @Test
+  public void testChangeAdminPassword_replayAfterFirstRunRejected() throws Exception {
+    OnboardingItem item = mock(OnboardingItem.class);
+    when(item.getType()).thenReturn("ChangeAdminPassword");
+    // first call: onboarding pending; afterwards the admin status is no longer 'changepassword'
+    when(onboardingManager.getOnboardingItems())
+        .thenReturn(Collections.singletonList(item))
+        .thenReturn(Collections.emptyList());
+
+    underTest.changeAdminPassword("first");
+
+    try {
+      underTest.changeAdminPassword("second");
+      fail("second password change through onboarding must be rejected");
+    }
+    catch (WebApplicationException e) {
+      assertThat(e.getResponse().getStatus(), is(403));
+    }
+    verify(securitySystem).changePassword("admin", "first", false);
+    verify(securitySystem, never()).changePassword("admin", "second", false);
+  }
+
+  @Test
+  public void testChangeAdminPassword_typeMatchesOnboardingItem() {
+    // the gate and the UI step rely on this exact identifier
+    assertThat(ChangeAdminPasswordOnboardingItem.TYPE, is("ChangeAdminPassword"));
   }
 
   @Test

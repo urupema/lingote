@@ -88,6 +88,12 @@ public class OnboardingResource
   @Path("/change-admin-password")
   @Validate
   public void changeAdminPassword(@NotEmpty(message = PASSWORD_REQUIRED) final String password) {
+    // Only allowed while the live onboarding state still requires the admin password change;
+    // the admin.password file alone is not proof that onboarding is active.
+    if (!isChangeAdminPasswordOnboardingActive()) {
+      log.warn("Rejected onboarding admin password change: onboarding is not active");
+      throw new WebApplicationException(Response.Status.FORBIDDEN);
+    }
     try {
       securitySystem.changePassword("admin", password, false);
       adminPasswordFileManager.removeFile();
@@ -96,5 +102,10 @@ public class OnboardingResource
       log.error("Unable to locate 'admin' user to change password", e);
       throw new WebApplicationException(Response.Status.NOT_FOUND);
     }
+  }
+
+  private boolean isChangeAdminPasswordOnboardingActive() {
+    return onboardingManager.getOnboardingItems().stream()
+        .anyMatch(item -> ChangeAdminPasswordOnboardingItem.TYPE.equals(item.getType()));
   }
 }

@@ -39,6 +39,19 @@
       <artifactId>lingote-testsupport</artifactId>
       <scope>test</scope>
     </dependency>
+
+    <!-- JAX-RS runtime so tests can build WebApplicationException responses -->
+    <dependency>
+      <groupId>org.jboss.resteasy</groupId>
+      <artifactId>resteasy-jaxrs</artifactId>
+      <scope>test</scope>
+      <exclusions>
+        <exclusion>
+          <groupId>org.jboss.resteasy</groupId>
+          <artifactId>jaxrs-api</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
   </dependencies>
 
   <build>
