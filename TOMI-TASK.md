@@ -271,3 +271,58 @@ shutdown completo do ativo. O tempo para expirar sessão morta depende dos
 keepalives TCP do PostgreSQL. Ainda faltam coordenação do blobstore, barramento
 distribuído, replicação de cache e suporte active/active. Não há medição de
 carga real do Elasticsearch.
+
+# Handoff — container packaging for Lingote
+
+## Objective and observable contract
+
+Build a packaging-only OCI image from the assembled `lingote-base-template`
+ZIP, retain the bundle's `OSS-LICENSE.txt` and `NOTICE.txt`, and withhold the
+workflow artifact unless `/service/rest/v1/status` responds with HTTP 200.
+Publishing is not configured: no ECR OIDC role for `urupema/lingote` has been
+verified.
+
+## Implementation
+
+- `packaging/oci/Dockerfile` unpacks the built ZIP, copies the notices to
+  `/usr/share/doc/lingote`, uses UID/GID 200 and keeps runtime data at
+  `/lingote-data`.
+- `.github/workflows/container-image.yml` assembles the ZIP on a published
+  release or manual dispatch, builds and starts the OCI image, then saves it as
+  a short-lived workflow artifact only after its REST status check passes.
+- `tests/container_image_contract_test.py` covers the packaging boundary,
+  license files, runtime user/data path, and workflow behavior.
+
+## Verification
+
+- Contract test was first run before the startup gate existed and failed at the
+  expected missing `/service/rest/v1/status` assertion (RED).
+- `python3 -m unittest tests/container_image_contract_test.py`: 7 tests passed
+  after adding the workflow startup check (GREEN).
+- `python3 -m unittest discover -s tests -p '*_test.py'`: 25 tests passed.
+- `git diff --check`: passed.
+- `docker build --file packaging/oci/Dockerfile --tag
+  lingote-nexus-oss:review target/image-context`: built a 655,858,454-byte
+  image as UID/GID 200; license and notice files are readable.
+- Local startup smoke (`timeout 30 docker run --rm --name
+  lingote-startup-smoke -p 18081:8081 lingote-nexus-oss:review`) failed with
+  exit 255. Nexus reports Guice `NullInjectedIntoNonNullable` during bootstrap
+  and never serves the status endpoint. The release workflow now fails at this
+  gate instead of preserving a broken image as an artifact.
+
+## Blockers and next steps
+
+- Diagnose and repair the inherited Nexus bootstrap failure. Three existing
+  `RepositoryPrivilegeApiResourceTest` cases also fail in CI with
+  `UnavailableSecurityManagerException`; the Trivy job reports dependency
+  vulnerabilities. Do not merge the current PR while these checks are red.
+- Source-code repairs to Nexus-derived EPL files require the user's exact
+  authorization marker `REMOVE_LICENSE_BLOCK_EXPLICIT`; it has not been
+  received in this conversation.
+- After a working image exists, add the ECR repository and GitHub OIDC push
+  role in Infra, configure the single-instance persistent deployment and
+  registry host route, and provide the Forja's Lingote management credentials
+  through SOPS. AWS access is currently invalid, so no cloud or cluster change
+  has been applied or verified.
+- The public DNS name `registry.institutourupema.com.br` currently returns
+  `NXDOMAIN`; the Forja health endpoint remains HTTP 200.

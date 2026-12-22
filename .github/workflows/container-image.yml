@@ -1,0 +1,75 @@
+name: Container image
+
+# Builds the packaging-only OCI image from the assembled distribution ZIP on
+# release and keeps it as a workflow artifact. No registry push: this repository
+# has no verified ECR push role yet (see project.aicp, task oci-image).
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: container-image-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Java 17
+        uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - name: Assemble distribution ZIP
+        run: ./mvnw --batch-mode --no-transfer-progress install -Dpublic -DskipTests -pl assemblies/lingote-base-template -am
+
+      - name: Stage build context
+        run: |
+          mkdir -p image-context
+          cp assemblies/lingote-base-template/target/lingote-base-template-*.zip image-context/
+          test "$(ls image-context/*.zip | wc -l)" -eq 1
+
+      - name: Build image
+        env:
+          TAG: ${{ github.event.release.tag_name || github.sha }}
+        run: |
+          docker build --file packaging/oci/Dockerfile --tag "lingote-nexus-oss:${TAG}" image-context
+          docker run -d --name lingote-smoke -p 18081:8081 "lingote-nexus-oss:${TAG}"
+          trap 'docker rm -f lingote-smoke >/dev/null 2>&1 || true' EXIT
+          ready=false
+          for attempt in $(seq 1 48); do
+            status=$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:18081/service/rest/v1/status || true)
+            if [ "$status" = 200 ]; then
+              ready=true
+              break
+            fi
+            running=$(docker inspect --format '{{.State.Running}}' lingote-smoke 2>/dev/null || echo false)
+            if [ "$running" != true ]; then
+              docker logs lingote-smoke
+              exit 1
+            fi
+            sleep 5
+          done
+          if [ "$ready" != true ]; then
+            docker logs lingote-smoke
+            exit 1
+          fi
+          docker exec lingote-smoke test "$(docker exec lingote-smoke id -u)" = 200
+          docker save "lingote-nexus-oss:${TAG}" | gzip > lingote-nexus-oss-image.tar.gz
+
+      - name: Keep image archive
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lingote-nexus-oss-image
+          path: lingote-nexus-oss-image.tar.gz
+          retention-days: 30

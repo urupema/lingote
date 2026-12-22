@@ -1,0 +1,35 @@
+# Lingote Nexus OSS runtime image (packaging only).
+# Build context must contain exactly one lingote-base-template-<version>.zip
+# produced by the assemblies/lingote-base-template Maven module.
+# The archive's OSS-LICENSE.txt and NOTICE.txt are kept in the install dir and
+# also copied to /usr/share/doc/lingote.
+
+ARG JRE_IMAGE=eclipse-temurin:17-jre-noble
+
+FROM ${JRE_IMAGE} AS unpack
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends unzip \
+ && rm -rf /var/lib/apt/lists/*
+COPY lingote-base-template-*.zip /tmp/dist.zip
+RUN unzip -q /tmp/dist.zip -d /tmp/dist \
+ && mv /tmp/dist/lingote-base-template-* /opt/lingote \
+ && test -f /opt/lingote/OSS-LICENSE.txt \
+ && test -f /opt/lingote/NOTICE.txt
+
+FROM ${JRE_IMAGE}
+LABEL org.opencontainers.image.title="lingote-nexus-oss" \
+      org.opencontainers.image.licenses="EPL-1.0" \
+      org.opencontainers.image.description="Lingote fork of Nexus Repository OSS"
+RUN groupadd --system --gid 200 lingote \
+ && useradd --system --uid 200 --gid 200 --home-dir /lingote-data --no-create-home lingote \
+ && mkdir -p /lingote-data /usr/share/doc/lingote \
+ && chown 200:200 /lingote-data
+COPY --from=unpack /opt/lingote /opt/lingote
+RUN cp /opt/lingote/OSS-LICENSE.txt /opt/lingote/NOTICE.txt /usr/share/doc/lingote/
+ENV KARAF_DATA=/lingote-data \
+    JAVA_MAX_MEM=2703m
+VOLUME ["/lingote-data"]
+EXPOSE 8081
+USER 200:200
+WORKDIR /opt/lingote
+ENTRYPOINT ["/opt/lingote/bin/nexus", "server"]
