@@ -44,6 +44,7 @@ jobs:
           version: 'v0.77.0'
           scan-type: 'fs'
           scan-ref: '.'
+          skip-dirs: '**/target,**/node_modules,**/build'
           scanners: 'vuln,misconfig,secret'
           severity: 'UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL'
           ignore-unfixed: false

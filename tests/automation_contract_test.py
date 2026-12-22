@@ -23,6 +23,7 @@ class AutomationContractTest(unittest.TestCase):
         content = workflow.read_text()
         self.assertIn("aquasecurity/trivy-action", content)
         self.assertIn("scan-type: 'fs'", content)
+        self.assertIn("skip-dirs: '**/target,**/node_modules,**/build'", content)
         self.assertIn("exit-code: '1'", content)
         self.assertIn("format: 'sarif'", content)
         self.assertIn("clean install -Dpublic -DskipTests", content)
