@@ -13,6 +13,7 @@
 package org.sonatype.nexus.internal.webhooks;
 
 import java.io.IOException;
+import java.net.InetAddress;
 import java.security.InvalidKeyException;
 import java.security.NoSuchAlgorithmException;
 import java.util.List;
@@ -20,18 +21,21 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.ThreadPoolExecutor.AbortPolicy;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
 
 import javax.annotation.Nullable;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import javax.inject.Inject;
 import javax.inject.Named;
-import javax.inject.Provider;
 import javax.inject.Singleton;
 
 import org.sonatype.goodies.common.ComponentSupport;
 import org.sonatype.goodies.common.InternalAccessible;
 import org.sonatype.nexus.common.event.EventAware;
+import org.sonatype.nexus.httpclient.HttpClientManager;
+import org.sonatype.nexus.httpclient.HttpClientPlan;
+import org.sonatype.nexus.internal.httpclient.SharedHttpClientConnectionManager;
 import org.sonatype.nexus.thread.NexusThreadFactory;
 import org.sonatype.nexus.webhooks.Webhook;
 import org.sonatype.nexus.webhooks.WebhookRequest;
@@ -53,6 +57,7 @@ import org.apache.http.StatusLine;
 import org.apache.http.client.HttpResponseException;
 import org.apache.http.client.methods.CloseableHttpResponse;
 import org.apache.http.client.methods.HttpPost;
+import org.apache.http.conn.HttpClientConnectionManager;
 import org.apache.http.entity.ContentType;
 import org.apache.http.entity.StringEntity;
 import org.apache.http.impl.client.CloseableHttpClient;
@@ -89,7 +94,13 @@ public class WebhookServiceImpl
       .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)
       .setSerializationInclusion(JsonInclude.Include.NON_NULL);
 
-  private final Provider<CloseableHttpClient> httpClientProvider;
+  private final Function<HttpClientPlan.Customizer, CloseableHttpClient> httpClientFactory;
+
+  private final WebhookDestinationPolicy destinationPolicy;
+
+  private final WebhookDestinationPolicy.Resolver resolver;
+
+  private final HttpClientPlan.Customizer deliveryCustomizer;
 
   private final List<Webhook> webhooks;
 
@@ -97,11 +108,33 @@ public class WebhookServiceImpl
 
   @Inject
   public WebhookServiceImpl(
-      final Provider<CloseableHttpClient> httpClientProvider,
+      final HttpClientManager httpClientManager,
+      final SharedHttpClientConnectionManager sharedConnectionManager,
       final List<Webhook> webhooks,
-      @Named("${nexus.webhook.pool.size:-128}") final int poolSize)
+      @Named("${nexus.webhook.pool.size:-128}") final int poolSize,
+      @Named("${nexus.webhook.allowPrivateNetworks:-false}") final boolean allowPrivateNetworks)
   {
-    this.httpClientProvider = checkNotNull(httpClientProvider);
+    this(httpClientManager::create, sharedConnectionManager, webhooks, poolSize,
+        new WebhookDestinationPolicy(allowPrivateNetworks), InetAddress::getAllByName);
+  }
+
+  @VisibleForTesting
+  WebhookServiceImpl(
+      final Function<HttpClientPlan.Customizer, CloseableHttpClient> httpClientFactory,
+      final HttpClientConnectionManager connectionManager,
+      final List<Webhook> webhooks,
+      final int poolSize,
+      final WebhookDestinationPolicy destinationPolicy,
+      final WebhookDestinationPolicy.Resolver resolver)
+  {
+    this.httpClientFactory = checkNotNull(httpClientFactory);
+    this.destinationPolicy = checkNotNull(destinationPolicy);
+    this.resolver = checkNotNull(resolver);
+    WebhookConnectionManager guarded = new WebhookConnectionManager(connectionManager, destinationPolicy);
+    // deliveries never follow redirects and re-check the real peer of every direct connection
+    this.deliveryCustomizer = plan -> plan.getClient()
+        .setConnectionManager(guarded)
+        .disableRedirectHandling();
     this.webhooks = checkNotNull(webhooks);
 
     checkArgument(poolSize > 0, "Pool size must be greater than zero");
@@ -185,6 +218,8 @@ public class WebhookServiceImpl
 
     log.debug("Sending webhook request: {}", request);
 
+    destinationPolicy.checkUrl(request.getUrl(), resolver);
+
     Webhook webhook = request.getWebhook();
     String json = objectMapper.writeValueAsString(request.getPayload());
 
@@ -198,7 +233,7 @@ public class WebhookServiceImpl
     httpPost.setEntity(new StringEntity(json, ContentType.APPLICATION_JSON));
 
     log.debug("Sending POST request: {}", httpPost);
-    try (CloseableHttpClient httpClient = httpClientProvider.get();
+    try (CloseableHttpClient httpClient = httpClientFactory.apply(deliveryCustomizer);
         CloseableHttpResponse putResponse = httpClient.execute(httpPost)) {
 
       StatusLine status = putResponse.getStatusLine();

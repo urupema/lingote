@@ -13,13 +13,16 @@
 package org.sonatype.nexus.internal.webhooks;
 
 import java.io.IOException;
+import java.io.OutputStream;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.net.URI;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.List;
 import java.util.TimeZone;
 
-import javax.inject.Provider;
 
 import org.sonatype.goodies.testsupport.TestSupport;
 import org.sonatype.nexus.audit.InitiatorProvider;
@@ -32,6 +35,13 @@ import org.sonatype.nexus.webhooks.Webhook;
 import org.sonatype.nexus.webhooks.WebhookRequest;
 
 import org.apache.http.StatusLine;
+import org.apache.http.client.HttpResponseException;
+import org.apache.http.impl.client.HttpClientBuilder;
+import org.apache.http.impl.conn.BasicHttpClientConnectionManager;
+import org.sonatype.nexus.httpclient.HttpClientPlan;
+import org.sonatype.nexus.internal.webhooks.WebhookDestinationPolicy.BlockedDestinationException;
+import com.sun.net.httpserver.HttpServer;
+import org.junit.After;
 import org.apache.http.client.methods.CloseableHttpResponse;
 import org.apache.http.client.methods.HttpPost;
 import org.apache.http.impl.client.CloseableHttpClient;
@@ -43,7 +53,10 @@ import org.mockito.Mock;
 
 import static java.util.Collections.emptyList;
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.is;
+import static org.junit.Assert.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.sonatype.nexus.internal.webhooks.WebhookServiceImpl.WEBHOOK_SIGNATURE_HEADER;
@@ -57,8 +70,10 @@ public class WebhookServiceImplTest
 {
   private static final String SIGNATURE = "918cb6e16fcf197f2c3df5af2cf41b20974ec8a2";
 
-  @Mock
-  private Provider<CloseableHttpClient> httpClientProvider;
+  private static final WebhookDestinationPolicy.Resolver PUBLIC_DNS =
+      host -> new InetAddress[]{InetAddress.getByName("93.184.216.34")};
+
+  private HttpServer server;
 
   @Mock
   private CloseableHttpClient httpClient;
@@ -98,9 +113,8 @@ public class WebhookServiceImplTest
   public void setup() throws IOException {
     List<Webhook> webhooks = emptyList();
 
-    underTest = new WebhookServiceImpl(httpClientProvider, webhooks, 1);
-
-    when(httpClientProvider.get()).thenReturn(httpClient);
+    underTest = new WebhookServiceImpl(customizer -> httpClient, new BasicHttpClientConnectionManager(), webhooks, 1,
+        new WebhookDestinationPolicy(false), PUBLIC_DNS);
 
     postCaptor = ArgumentCaptor.forClass(HttpPost.class);
     CloseableHttpResponse response = mock(CloseableHttpResponse.class);
@@ -124,7 +138,7 @@ public class WebhookServiceImplTest
         new RepositoryWebhookPayload(CREATED, repository, "nodeId", timestamp, "initiator");
 
     WebhookRequest request = new WebhookRequest();
-    request.setUrl(new URI("uri"));
+    request.setUrl(new URI("https://hooks.example.test/uri"));
     request.setSecret("secret");
     request.setWebhook(new GlobalRepositoryWebhook(nodeAccess, initiatorProvider));
     request.setPayload(payload);
@@ -138,5 +152,109 @@ public class WebhookServiceImplTest
         "\"type\":\"value\"}}";
     assertThat(EntityUtils.toString(post.getEntity()), equalTo(expectedPayload));
     assertThat(post.getFirstHeader(WEBHOOK_SIGNATURE_HEADER).getValue(), equalTo(SIGNATURE));
+  }
+
+  @After
+  public void stopServer() {
+    if (server != null) {
+      server.stop(0);
+    }
+  }
+
+  private WebhookRequest request(final String url) throws Exception {
+    WebhookRequest request = new WebhookRequest();
+    request.setUrl(new URI(url));
+    request.setWebhook(new GlobalRepositoryWebhook(nodeAccess, initiatorProvider));
+    request.setPayload(new RepositoryWebhookPayload(CREATED,
+        new RepositoryWebhookPayload.RepositoryPayload("r", new TestType(), new TestFormat()), "n", new Date(), "i"));
+    return request;
+  }
+
+  @Test
+  public void refusesInternalLiteralDestinationsBeforeSending() throws Exception {
+    underTest = new WebhookServiceImpl(customizer -> httpClient, new BasicHttpClientConnectionManager(), emptyList(),
+        1, new WebhookDestinationPolicy(false), InetAddress::getAllByName);
+    for (String url : new String[]{"http://169.254.169.254/latest/meta-data/", "http://127.0.0.1:8081/service/rest",
+        "http://[::1]/", "http://[::ffff:169.254.169.254]/", "http://10.0.0.5/", "http://[fd00:ec2::254]/"}) {
+      WebhookRequest request = request(url);
+      assertThrows(url, BlockedDestinationException.class, () -> underTest.send(request));
+    }
+    assertThat(postCaptor.getAllValues(), empty());
+  }
+
+  @Test
+  public void refusesHostNameResolvingToInternalAddress() throws Exception {
+    underTest = new WebhookServiceImpl(customizer -> httpClient, new BasicHttpClientConnectionManager(), emptyList(),
+        1, new WebhookDestinationPolicy(false), host -> new InetAddress[]{InetAddress.getByName("169.254.169.254")});
+    WebhookRequest request = request("https://metadata.attacker.test/");
+    assertThrows(BlockedDestinationException.class, () -> underTest.send(request));
+    assertThat(postCaptor.getAllValues(), empty());
+  }
+
+  private int startServer(final AtomicInteger hits, final AtomicInteger redirectHits) throws IOException {
+    server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+    server.createContext("/hook", exchange -> {
+      hits.incrementAndGet();
+      exchange.getResponseHeaders().add("Location", "/internal");
+      exchange.sendResponseHeaders(303, -1);
+      exchange.close();
+    });
+    server.createContext("/internal", exchange -> {
+      redirectHits.incrementAndGet();
+      exchange.sendResponseHeaders(200, 2);
+      try (OutputStream out = exchange.getResponseBody()) {
+        out.write("ok".getBytes());
+      }
+    });
+    server.start();
+    return server.getAddress().getPort();
+  }
+
+  /** Real client built through the same customizer used in production. */
+  private WebhookServiceImpl realClientService(
+      final WebhookDestinationPolicy policy,
+      final WebhookDestinationPolicy.Resolver resolver)
+  {
+    return new WebhookServiceImpl(customizer -> {
+      HttpClientPlan plan = new HttpClientPlan();
+      customizer.customize(plan);
+      HttpClientBuilder builder = plan.getClient();
+      return builder.build();
+    }, new BasicHttpClientConnectionManager(), emptyList(), 1, policy, resolver);
+  }
+
+  @Test
+  public void doesNotFollowRedirects() throws Exception {
+    AtomicInteger hits = new AtomicInteger();
+    AtomicInteger redirectHits = new AtomicInteger();
+    int port = startServer(hits, redirectHits);
+    // permit loopback only to observe redirect handling against a local server
+    WebhookDestinationPolicy permitAll = new WebhookDestinationPolicy(true)
+    {
+      @Override
+      boolean isPermitted(final InetAddress address) {
+        return true;
+      }
+    };
+    WebhookServiceImpl service = realClientService(permitAll, InetAddress::getAllByName);
+
+    HttpResponseException e =
+        assertThrows(HttpResponseException.class, () -> service.send(request("http://127.0.0.1:" + port + "/hook")));
+    assertThat(e.getStatusCode(), is(303));
+    assertThat(hits.get(), is(1));
+    assertThat(redirectHits.get(), is(0));
+  }
+
+  @Test
+  public void refusesConnectionWhenDnsAnswerChangesAfterValidation() throws Exception {
+    AtomicInteger hits = new AtomicInteger();
+    AtomicInteger redirectHits = new AtomicInteger();
+    int port = startServer(hits, redirectHits);
+    // pre-flight sees a public address; the real connect resolves "localhost" to loopback (rebinding)
+    WebhookServiceImpl service = realClientService(new WebhookDestinationPolicy(false), PUBLIC_DNS);
+
+    assertThrows(BlockedDestinationException.class,
+        () -> service.send(request("http://localhost:" + port + "/hook")));
+    assertThat(hits.get(), is(0));
   }
 }
