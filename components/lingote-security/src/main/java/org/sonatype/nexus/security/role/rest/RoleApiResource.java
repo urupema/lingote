@@ -43,8 +43,10 @@ import org.sonatype.nexus.security.role.NoSuchRoleException;
 import org.sonatype.nexus.security.role.ReadonlyRoleException;
 import org.sonatype.nexus.security.role.Role;
 import org.sonatype.nexus.security.role.RoleContainsItselfException;
+import org.sonatype.nexus.security.role.RoleGrantValidator;
 
 import org.apache.commons.lang.StringUtils;
+import org.apache.shiro.SecurityUtils;
 import org.apache.shiro.authz.annotation.RequiresAuthentication;
 import org.apache.shiro.authz.annotation.RequiresPermissions;
 import javax.validation.constraints.NotEmpty;
@@ -113,7 +115,10 @@ public class RoleApiResource
   @RequiresPermissions("nexus:roles:create")
   public RoleXOResponse create(@NotNull @Valid final RoleXORequest roleXO) {
     try {
-      Role role = getDefaultAuthorizationManager().addRole(fromXO(roleXO));
+      AuthorizationManager authorizationManager = getDefaultAuthorizationManager();
+      Role requested = fromXO(roleXO);
+      RoleGrantValidator.validate(authorizationManager, SecurityUtils.getSubject(), requested, null);
+      Role role = authorizationManager.addRole(requested);
 
       return RoleXOResponse.fromRole(role);
     }
@@ -160,10 +165,11 @@ public class RoleApiResource
       }
 
       AuthorizationManager authorizationManager = getDefaultAuthorizationManager();
-      int latestVersion = authorizationManager.getRole(id).getVersion();
+      Role existing = authorizationManager.getRole(id);
       Role role = fromXO(roleXO);
       role.setRoleId(id);
-      role.setVersion(latestVersion);
+      role.setVersion(existing.getVersion());
+      RoleGrantValidator.validate(authorizationManager, SecurityUtils.getSubject(), role, existing);
 
       authorizationManager.updateRole(role);
     }

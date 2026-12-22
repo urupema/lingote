@@ -32,6 +32,14 @@ import org.sonatype.nexus.security.role.NoSuchRoleException;
 import org.sonatype.nexus.security.role.ReadonlyRoleException;
 import org.sonatype.nexus.security.role.Role;
 
+import org.sonatype.nexus.security.privilege.Privilege;
+
+import org.apache.shiro.authz.Permission;
+import org.apache.shiro.authz.UnauthorizedException;
+import org.apache.shiro.authz.permission.WildcardPermission;
+import org.apache.shiro.subject.Subject;
+import org.apache.shiro.util.ThreadContext;
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.mockito.ArgumentCaptor;
@@ -43,6 +51,8 @@ import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.is;
 import static org.junit.Assert.fail;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -56,14 +66,78 @@ public class RoleApiResourceTest
   @Mock
   private AuthorizationManager authorizationManager;
 
+  @Mock
+  private Subject subject;
+
   private RoleApiResource underTest;
 
   @Before
   public void setup() throws Exception {
+    ThreadContext.bind(subject);
+    when(subject.isPermitted(any(Permission.class))).thenReturn(true);
+    when(authorizationManager.getPrivilege(anyString())).thenAnswer(inv -> {
+      Privilege privilege = new Privilege();
+      privilege.setId(inv.getArgument(0));
+      privilege.setPermission(new WildcardPermission("nexus:" + inv.getArgument(0) + ":read"));
+      return privilege;
+    });
+    when(authorizationManager.getRole(anyString())).thenAnswer(
+        inv -> createRole("default", inv.getArgument(0), "n", "d", Collections.emptySet(), Collections.emptySet()));
     when(securitySystem.getAuthorizationManager("default")).thenReturn(authorizationManager);
     when(securitySystem.listSources()).thenReturn(Arrays.asList("default", "LDAP"));
 
     underTest = new RoleApiResource(securitySystem);
+  }
+
+  @After
+  public void cleanup() {
+    ThreadContext.unbindSubject();
+  }
+
+  @Test(expected = UnauthorizedException.class)
+  public void testCreateRole_rejectsUnheldPrivilege() throws Exception {
+    when(subject.isPermitted(any(Permission.class))).thenReturn(false);
+    try {
+      underTest.create(createApiRole("roleId", "n", "d", Collections.emptySet(), Collections.singleton("priv")));
+    }
+    finally {
+      verify(authorizationManager, never()).addRole(any());
+    }
+  }
+
+  @Test(expected = UnauthorizedException.class)
+  public void testCreateRole_rejectsRoleWithUnheldPrivilege() throws Exception {
+    when(authorizationManager.getRole("powerful")).thenReturn(
+        createRole("default", "powerful", "n", "d", Collections.emptySet(), Collections.singleton("all")));
+    when(subject.isPermitted(new WildcardPermission("nexus:all:read"))).thenReturn(false);
+    try {
+      underTest.create(createApiRole("roleId", "n", "d", Collections.singleton("powerful"), Collections.emptySet()));
+    }
+    finally {
+      verify(authorizationManager, never()).addRole(any());
+    }
+  }
+
+  @Test(expected = UnauthorizedException.class)
+  public void testUpdateRole_rejectsAddedUnheldPrivilege() {
+    when(authorizationManager.getRole("id1")).thenReturn(
+        createRole("default", "id1", "n", "d", Collections.emptySet(), Collections.singleton("priv1")));
+    when(subject.isPermitted(new WildcardPermission("nexus:all:read"))).thenReturn(false);
+    try {
+      underTest.update("id1", createApiRole("id1", "n", "d", Collections.emptySet(), Arrays.asList("priv1", "all")));
+    }
+    finally {
+      verify(authorizationManager, never()).updateRole(any());
+    }
+  }
+
+  @Test
+  public void testUpdateRole_keepsExistingUnheldGrants() {
+    when(authorizationManager.getRole("id1")).thenReturn(
+        createRole("default", "id1", "n", "d", Collections.emptySet(), Collections.singleton("all")));
+    when(subject.isPermitted(new WildcardPermission("nexus:all:read"))).thenReturn(false);
+    underTest.update("id1", createApiRole("id1", "renamed", "d", Collections.emptySet(), Collections.singleton("all")));
+    verify(authorizationManager).updateRole(any());
   }
 
   @Test

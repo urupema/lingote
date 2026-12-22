@@ -24,6 +24,7 @@ import org.sonatype.nexus.extdirect.DirectComponentSupport
 import org.sonatype.nexus.security.SecuritySystem
 import org.sonatype.nexus.security.authz.AuthorizationManager
 import org.sonatype.nexus.security.role.Role
+import org.sonatype.nexus.security.role.RoleGrantValidator
 import org.sonatype.nexus.validation.Validate
 import org.sonatype.nexus.validation.group.Create
 import org.sonatype.nexus.validation.group.Update
@@ -33,6 +34,7 @@ import com.codahale.metrics.annotation.Timed
 import com.softwarementors.extjs.djn.config.annotations.DirectAction
 import com.softwarementors.extjs.djn.config.annotations.DirectMethod
 import groovy.transform.PackageScope
+import org.apache.shiro.SecurityUtils
 import org.apache.shiro.authz.annotation.RequiresAuthentication
 import org.apache.shiro.authz.annotation.RequiresPermissions
 import javax.validation.constraints.NotEmpty
@@ -137,8 +139,8 @@ class RoleComponent
     if (roleXO.source == 'LDAP') {
       securitySystem.getAuthorizationManager(roleXO.source).getRole(roleXO.id)
     }
-    return convert(securitySystem.getAuthorizationManager(DEFAULT_SOURCE).addRole(
-        new Role(
+    AuthorizationManager authorizationManager = securitySystem.getAuthorizationManager(DEFAULT_SOURCE)
+    Role requested = new Role(
             roleId: roleXO.id,
             source: roleXO.source,
             name: roleXO.name,
@@ -147,7 +149,8 @@ class RoleComponent
             privileges: roleXO.privileges,
             roles: roleXO.roles
         )
-    ))
+    RoleGrantValidator.validate(authorizationManager, SecurityUtils.subject, requested, null)
+    return convert(authorizationManager.addRole(requested))
   }
 
   /**
@@ -162,8 +165,8 @@ class RoleComponent
   @RequiresPermissions('nexus:roles:update')
   @Validate(groups = [Update.class, Default.class])
   RoleXO update(@NotNull @Valid final RoleXO roleXO) {
-    return convert(securitySystem.getAuthorizationManager(DEFAULT_SOURCE).updateRole(
-        new Role(
+    AuthorizationManager authorizationManager = securitySystem.getAuthorizationManager(DEFAULT_SOURCE)
+    Role requested = new Role(
             roleId: roleXO.id,
             version: Integer.valueOf(roleXO.version),
             source: roleXO.source,
@@ -173,7 +176,9 @@ class RoleComponent
             privileges: roleXO.privileges,
             roles: roleXO.roles
         )
-    ))
+    RoleGrantValidator.validate(authorizationManager, SecurityUtils.subject, requested,
+        authorizationManager.getRole(roleXO.id))
+    return convert(authorizationManager.updateRole(requested))
   }
 
   /**
