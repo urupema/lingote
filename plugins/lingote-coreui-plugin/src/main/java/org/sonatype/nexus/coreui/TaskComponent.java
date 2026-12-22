@@ -161,7 +161,7 @@ public class TaskComponent
     TaskConfiguration taskConfiguration = taskScheduler.createTaskConfigurationInstance(taskXO.getTypeId());
     checkState(taskConfiguration.isExposed(), "This task is not allowed to be created");
 
-    taskXO.getProperties().forEach(taskConfiguration::setString);
+    applyUserProperties(taskXO, taskConfiguration);
     taskConfiguration.setAlertEmail(taskXO.getAlertEmail());
     taskConfiguration.setNotificationCondition(taskXO.getNotificationCondition());
     taskConfiguration.setName(taskXO.getName());
@@ -198,7 +198,7 @@ public class TaskComponent
     taskConfiguration.setName(taskXO.getName());
     taskConfiguration.setAlertEmail(taskXO.getAlertEmail());
     taskConfiguration.setNotificationCondition(taskXO.getNotificationCondition());
-    taskXO.getProperties().forEach(taskConfiguration::setString);
+    applyUserProperties(taskXO, taskConfiguration);
 
     task = scheduleTask(() -> taskScheduler.scheduleTask(taskConfiguration, schedule));
 
@@ -239,6 +239,21 @@ public class TaskComponent
   @Validate
   public void stop(final @NotEmpty String id) {
     taskScheduler.cancel(id, false);
+  }
+
+  /**
+   * Copies client-supplied task properties, skipping internal keys (prefixed with '.') such as the task type id, which
+   * must only be set by the server. Otherwise a caller could retarget a task to a non-exposed type (e.g. script).
+   */
+  private static void applyUserProperties(final TaskXO taskXO, final TaskConfiguration taskConfiguration) {
+    if (taskXO.getProperties() == null) {
+      return;
+    }
+    taskXO.getProperties().forEach((key, value) -> {
+      if (key != null && !key.startsWith(".")) {
+        taskConfiguration.setString(key, value);
+      }
+    });
   }
 
   private TaskXO asTaskXO(final TaskInfo taskInfo) {

@@ -147,10 +147,62 @@ public class TaskComponentTest
     TaskXO taskXO = new TaskXO();
     taskXO.setProperties(ImmutableMap.of("source", "println 'hello world'"));
     taskXO.setSchedule("manual");
+    taskXO.setNotificationCondition(org.sonatype.nexus.scheduling.TaskNotificationCondition.FAILURE);
 
     thrown.expect(IllegalStateException.class);
     thrown.expectMessage("This task is not allowed to be created");
 
     component.create(taskXO);
+  }
+
+  @Test
+  public void testCreateIgnoresClientSuppliedInternalKeys() throws Exception {
+    TaskConfiguration exposed = new TaskConfiguration();
+    exposed.setTypeId("blobstore.compact");
+    exposed.setExposed(true);
+    when(scheduler.createTaskConfigurationInstance("blobstore.compact")).thenReturn(exposed);
+    when(scheduler.getScheduleFactory().manual()).thenReturn(new Manual());
+
+    TaskXO taskXO = new TaskXO();
+    taskXO.setTypeId("blobstore.compact");
+    taskXO.setName("compact");
+    taskXO.setEnabled(true);
+    taskXO.setSchedule("manual");
+    taskXO.setNotificationCondition(org.sonatype.nexus.scheduling.TaskNotificationCondition.FAILURE);
+    taskXO.setProperties(ImmutableMap.of(".typeId", "script", "source", "println 'pwned'", ".exposed", "true"));
+
+    component.create(taskXO);
+
+    org.junit.Assert.assertEquals("blobstore.compact", exposed.getTypeId());
+    org.junit.Assert.assertEquals("println 'pwned'", exposed.getString("source"));
+  }
+
+  @Test
+  public void testUpdateIgnoresClientSuppliedInternalKeys() throws Exception {
+    TaskConfiguration stored = new TaskConfiguration();
+    stored.setId("id1");
+    stored.setTypeId("blobstore.compact");
+    stored.setName("compact");
+    TaskInfo taskInfo = mock(TaskInfo.class);
+    when(taskInfo.getTypeId()).thenReturn("blobstore.compact");
+    when(taskInfo.getConfiguration()).thenReturn(stored);
+    when(scheduler.getTaskById("id1")).thenReturn(taskInfo);
+    when(scheduler.toExternalTaskState(taskInfo).getState()).thenReturn(TaskState.WAITING);
+    when(scheduler.getScheduleFactory().manual()).thenReturn(new Manual());
+    TaskConfiguration fresh = new TaskConfiguration();
+    when(scheduler.createTaskConfigurationInstance("blobstore.compact")).thenReturn(fresh);
+
+    TaskXO taskXO = new TaskXO();
+    taskXO.setId("id1");
+    taskXO.setTypeId("blobstore.compact");
+    taskXO.setName("compact");
+    taskXO.setEnabled(true);
+    taskXO.setSchedule("manual");
+    taskXO.setNotificationCondition(org.sonatype.nexus.scheduling.TaskNotificationCondition.FAILURE);
+    taskXO.setProperties(ImmutableMap.of(".typeId", "script", "source", "println 'pwned'"));
+
+    component.update(taskXO);
+
+    org.junit.Assert.assertEquals("blobstore.compact", fresh.getTypeId());
   }
 }
