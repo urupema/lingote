@@ -12,6 +12,7 @@
  */
 package org.sonatype.nexus.security.privilege.rest;
 
+import java.util.HashMap;
 import java.util.Map;
 
 import javax.ws.rs.core.MediaType;
@@ -23,11 +24,15 @@ import org.sonatype.nexus.rest.WebApplicationMessageException;
 import org.sonatype.nexus.security.SecuritySystem;
 import org.sonatype.nexus.security.authz.AuthorizationManager;
 import org.sonatype.nexus.security.authz.NoSuchAuthorizationManagerException;
+import org.sonatype.nexus.security.config.memory.MemoryCPrivilege;
 import org.sonatype.nexus.security.privilege.DuplicatePrivilegeException;
 import org.sonatype.nexus.security.privilege.NoSuchPrivilegeException;
 import org.sonatype.nexus.security.privilege.Privilege;
 import org.sonatype.nexus.security.privilege.PrivilegeDescriptor;
 import org.sonatype.nexus.security.privilege.ReadonlyPrivilegeException;
+
+import org.apache.shiro.SecurityUtils;
+import org.apache.shiro.authz.Permission;
 
 import static com.google.common.base.Preconditions.checkNotNull;
 import static org.sonatype.nexus.security.user.UserManager.DEFAULT_SOURCE;
@@ -43,6 +48,9 @@ public abstract class PrivilegeApiResourceSupport
 
   public static final String PRIV_TYPE_MISMATCH =
       "\"Privilege '%s' is of type '%s' and cannot be updated as type '%s'.\"";
+
+  public static final String PRIV_NOT_HELD =
+      "\"Privilege '%s' cannot be updated to grant permissions the current user does not hold.\"";
 
   public static final String PRIV_CONFLICT = "\"The privilege name '%s' does not match the name used in the path '%s'.\"";
 
@@ -89,6 +97,8 @@ public abstract class PrivilegeApiResourceSupport
             String.format(PRIV_TYPE_MISMATCH, privilegeName, privilege.getType(), type), MediaType.APPLICATION_JSON);
       }
       Privilege newPrivilege = apiPrivilege.asPrivilege();
+      checkCallerHoldsPermission(privilegeName, privilegeDescriptor, newPrivilege);
+
       privilege.setDescription(newPrivilege.getDescription());
       privilege.setProperties(newPrivilege.getProperties());
       authorizationManager.updatePrivilegeByName(privilege);
@@ -101,6 +111,27 @@ public abstract class PrivilegeApiResourceSupport
     catch (ReadonlyPrivilegeException e) {
       log.debug("Attempt to update internal privilege '{}' failed.", privilegeName, e);
       throw new WebApplicationMessageException(Status.BAD_REQUEST, String.format(PRIV_INTERNAL, privilegeName),
+          MediaType.APPLICATION_JSON);
+    }
+  }
+
+  /**
+   * A privilege update changes the rights of every role already holding it, including the caller's own roles, so the
+   * caller must already hold the permission the updated privilege would grant.
+   */
+  private void checkCallerHoldsPermission(
+      final String privilegeName,
+      final PrivilegeDescriptor privilegeDescriptor,
+      final Privilege newPrivilege)
+  {
+    MemoryCPrivilege candidate = new MemoryCPrivilege();
+    candidate.setId(privilegeName);
+    candidate.setName(privilegeName);
+    candidate.setType(newPrivilege.getType());
+    candidate.setProperties(new HashMap<>(newPrivilege.getProperties()));
+    Permission permission = privilegeDescriptor.createPermission(candidate);
+    if (permission == null || !SecurityUtils.getSubject().isPermitted(permission)) {
+      throw new WebApplicationMessageException(Status.FORBIDDEN, String.format(PRIV_NOT_HELD, privilegeName),
           MediaType.APPLICATION_JSON);
     }
   }

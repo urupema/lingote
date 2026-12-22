@@ -35,6 +35,10 @@ import org.sonatype.nexus.security.privilege.PrivilegeDescriptor;
 import org.sonatype.nexus.security.privilege.ReadonlyPrivilegeException;
 import org.sonatype.nexus.security.privilege.WildcardPrivilegeDescriptor;
 
+import org.apache.shiro.authz.Permission;
+import org.apache.shiro.subject.Subject;
+import org.apache.shiro.util.ThreadContext;
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.mockito.ArgumentCaptor;
@@ -63,6 +67,9 @@ public class PrivilegeApiResourceTest
   @Mock
   private AuthorizationManager authorizationManager;
 
+  @Mock
+  private Subject subject;
+
   private PrivilegeApiResource underTest;
 
   @Before
@@ -74,6 +81,14 @@ public class PrivilegeApiResourceTest
     privilegeDescriptors.put(WildcardPrivilegeDescriptor.TYPE, new WildcardPrivilegeDescriptor());
 
     underTest = new PrivilegeApiResource(securitySystem, privilegeDescriptors);
+
+    when(subject.isPermitted(any(Permission.class))).thenReturn(true);
+    ThreadContext.bind(subject);
+  }
+
+  @After
+  public void tearDown() {
+    ThreadContext.unbindSubject();
   }
 
   @Test
@@ -297,6 +312,28 @@ public class PrivilegeApiResourceTest
     ArgumentCaptor<Privilege> argument = ArgumentCaptor.forClass(Privilege.class);
     verify(authorizationManager).updatePrivilegeByName(argument.capture());
     assertPrivilege(argument.getValue(), "priv", "newdescription", PATTERN_KEY, "a:new:pattern");
+  }
+
+  @Test
+  public void testUpdatePrivilege_wildcardEscalationBeyondCallerPermissionsRejected() {
+    Privilege priv = createPrivilege("wildcard", "priv", "privdesc", false, PATTERN_KEY, "nexus:privileges:read");
+    when(authorizationManager.getPrivilegeByName("priv")).thenReturn(priv);
+    // limited caller: may update privilege definitions but does not hold nexus:*
+    when(subject.isPermitted(any(Permission.class))).thenReturn(false);
+
+    ApiPrivilegeWildcardRequest apiPrivilege = new ApiPrivilegeWildcardRequest("priv", "privdesc", "nexus:*");
+
+    try {
+      underTest.updatePrivilege("priv", apiPrivilege);
+      fail("Should have rejected granting permissions the caller does not hold.");
+    }
+    catch (WebApplicationMessageException e) {
+      assertThat(e.getResponse().getStatus(), is(403));
+      assertThat(e.getResponse().getMediaType(), is(MediaType.APPLICATION_JSON_TYPE));
+    }
+
+    verify(authorizationManager, never()).updatePrivilegeByName(any());
+    assertPrivilege(priv, "priv", "privdesc", PATTERN_KEY, "nexus:privileges:read");
   }
 
   @Test
