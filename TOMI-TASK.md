@@ -424,3 +424,46 @@ redistribution remains subject to EPL-1.0 obligations.
 Added the security bootstrap resolver, recorded its test and invariant, and
 updated the task evidence. Ran the focused Maven tests and full 88-module
 assembly build; full Python and final AICP/path checks are still due.
+
+## Handoff — verified ECR publication path
+
+### RED → GREEN
+
+- Extended `test_workflow_publishes_only_from_manual_main_dispatch_with_valid_tag`
+  before changing the workflow. It failed because the current workflow had no
+  immutable `image_tag` input or ECR push path.
+- `.github/workflows/container-image.yml` now accepts a required image tag for
+  manual dispatch, rejects dispatches outside `main`, validates the Docker tag,
+  builds and smoke-checks the image first, then assumes
+  `urupema-lingote-push` through GitHub OIDC and pushes to the `lingote` ECR
+  repository. The existing published-release event still builds and archives
+  the verified image without attempting the main-only OIDC role.
+- The input test passes. `python3 tests/container_image_contract_test.py`
+  passes (7 tests), the full Python suite passes (26 tests), and PyYAML parses
+  the workflow. No ECR push has run because the AWS role apply is still waiting
+  for its GitHub environment approval.
+- Added the `lingote-ecr-publishing` invariant to `project.aicp`.
+
+### Vulnerability-gate evidence
+
+A local Trivy 0.77.0 vulnerability-only scan used the warmed Maven repository,
+Trivy cache and the same generated-directory exclusions as CI. It reported
+6,172 duplicated dependency findings across module POMs, representing 264
+unique CVEs: 254 Critical, 2,634 High, 2,775 Medium and 509 Low rows. 261 of
+the unique findings list fixed versions. This is a repository-wide dependency
+baseline, not evidence that the registry-specific patch introduced those
+findings. The SARIF says no new alerts in changed code; the CI gate still exits
+1. Keep the PR draft and do not suppress these findings without a reviewed
+baseline or dependency remediation.
+
+### Remaining gates
+
+- The current GitHub Build and Vulnerability scan runs were still in progress
+  when this update was written; the next head will restart them after this
+  workflow change is pushed.
+- ECR/IAM PR #209 is merged but its `apply-aws` run remains in GitHub's
+  `waiting` state on the configured environment approval. Do not bypass it.
+- A healthy local image is ready for a later manual ECR dispatch after merge
+  and IAM apply. The cluster workload, Nexus Docker hosted repository setup,
+  SOPS credentials, Gateway/DNS, Forja production configuration and real
+  Docker login/push/pull are not yet implemented or verified.

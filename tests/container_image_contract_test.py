@@ -35,17 +35,22 @@ class ContainerImageContractTest(unittest.TestCase):
         content = DOCKERFILE.read_text()
         self.assertIn('ENTRYPOINT ["/opt/lingote/bin/nexus", "server"]', content)
 
-    def test_workflow_builds_on_release_without_publishing(self):
+    def test_workflow_publishes_only_from_manual_main_dispatch_with_valid_tag(self):
         self.assertTrue(WORKFLOW.is_file(), "container image workflow is missing")
         content = WORKFLOW.read_text()
         self.assertIn("release:", content)
         self.assertIn("types: [published]", content)
+        self.assertIn("workflow_dispatch:", content)
+        self.assertIn("image_tag:", content)
         self.assertIn("-pl assemblies/lingote-base-template -am", content)
         self.assertIn("docker build", content)
         self.assertIn("packaging/oci/Dockerfile", content)
-        # No registry push until a verified ECR push role exists for this repo.
-        for forbidden in ("docker push", "docker login", "packages: write", "id-token: write", "ghcr.io"):
-            self.assertNotIn(forbidden, content)
+        self.assertIn("id-token: write", content)
+        self.assertIn("urupema-lingote-push", content)
+        self.assertIn("aws ecr get-login-password", content)
+        self.assertIn("docker push", content)
+        self.assertIn("refs/heads/main", content)
+        self.assertIn("invalid ECR tag", content)
 
     def test_workflow_checks_the_registry_api_before_saving_the_image(self):
         content = WORKFLOW.read_text()
