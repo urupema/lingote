@@ -113,3 +113,51 @@ Nenhum código C foi adicionado.
 Trivy não está instalado localmente; o scan de segurança será executado pelo
 workflow no GitHub. Foram ignorados `.yarn/cache/` e classes Groovy geradas para
 que builds locais não incluam artefatos no diff.
+
+# Handoff — backports de CVEs de produto
+
+## Objetivo e estado
+
+Confrontar advisories oficiais do Nexus com o código OSS 3.76.1-01, corrigir
+falhas reproduzíveis sem copiar implementação EPL upstream e registrar
+aplicabilidade, testes e pendências. Esta rodada é parcial; o inventário
+consultável está em [CVE-STATUS.md](CVE-STATUS.md).
+
+## Frentes concluídas
+
+- XSS: CVE-2026-3438, CVE-2026-7308, CVE-2026-97667 e CVE-2026-17596.
+- Autorização e privilégios: CVE-2026-14644, CVE-2026-17601, CVE-2026-113367
+  e CVE-2026-113368.
+- Sessão/token: CVE-2026-154392.
+- Execução de tarefas: CVE-2026-3199, filtrando propriedades internas
+  pontuadas enviadas por clientes antes de configurar tarefas.
+- Reflexão ExtDirect: CVE-2026-97666, validando nomes e tipos de facet antes
+  de aplicar filtros.
+- CVE-2026-136953 recebeu mitigação parcial em `BaseUrlManagerImpl`: com Base
+  URL configurado, hosts/portas divergentes são ignorados. Cache-control das
+  respostas e deployments sem Base URL continuam pendentes.
+
+## Verificações executadas
+
+- Core: 65 testes de token; Security: 35 testes de token/principals.
+- `PrivilegeApiResourceTest`: 20 testes.
+- `CapabilityResourceSensitiveTypeTest`: 4 testes; a verificação CoreUI mais
+  ampla passou com 77 suítes Jest e 753 testes, incluindo os testes Java de
+  capability.
+- CVE-2026-113368: 11 testes de permission checker, 14 de manager REST, 9 de
+  group facet, 22 de manager e 7 de `RepositoryUiService`.
+- `TaskComponentTest`: 8 testes.
+- `RepositoryUiServiceTest`: 11 testes.
+- Testes de `BaseUrlManagerImpl`: 14 casos passaram com classpath compilado
+  diretamente; o alvo Maven convencional não resolveu
+  `groovy-eclipse-batch:3.0.13-02` no Maven Central.
+- `git diff --check` passou após as correções.
+
+## Limites
+
+CVE-2026-10748/CVE-2026-136954 e CVE-2026-17603 não tiveram caminho remoto
+vulnerável confirmado nesta exportação OSS; CVE-2026-113374 (Rut Auth) também
+não aparece no código. CVE-STATUS.md lista essas evidências e as advisories
+confirmadas ainda pendentes, incluindo SSRF, sessão, role management e
+onboarding. Não declarar o Lingote livre de CVEs nem iniciar HA até fechar essa
+lista com análise e validação próprias.

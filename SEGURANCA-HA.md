@@ -20,7 +20,8 @@ contra advisories do Nexus. Por exemplo, o advisory CVE-2026-3438 abrange
 versões Nexus de 3.0.0 a 3.90.2, portanto inclui a base deste fork. O scanner
 de CI abaixo falha para vulnerabilidades conhecidas em dependências e também
 reporta configurações e segredos detectáveis; ele não substitui revisão de
-advisories nem prova ausência de vulnerabilidades.
+advisories nem prova ausência de vulnerabilidades. O inventário de patches,
+caminhos OSS ausentes e CVEs pendentes está em [CVE-STATUS.md](CVE-STATUS.md).
 
 O `pom.xml` foi ajustado para executar a versão Yarn 3.2.3 declarada em
 `package.json` por Corepack. Antes, o POM instalava Yarn 1.22.19, incompatível
