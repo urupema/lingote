@@ -208,6 +208,127 @@ public class RepositoryUiServiceTest
     Assert.assertEquals("hosted", repoXo.getType());
   }
 
+  private static Map<String, Map<String, Object>> proxyAttributes(
+      final String remoteUrl, final String password, final String bearerToken)
+  {
+    Map<String, Object> authentication = new HashMap<>();
+    authentication.put("type", "username");
+    authentication.put("username", "upstream-user");
+    if (password != null) {
+      authentication.put("password", password);
+    }
+    if (bearerToken != null) {
+      authentication.put("bearerToken", bearerToken);
+    }
+    Map<String, Object> httpclient = new HashMap<>();
+    httpclient.put("authentication", authentication);
+    Map<String, Object> proxy = new HashMap<>();
+    proxy.put("remoteUrl", remoteUrl);
+    Map<String, Map<String, Object>> attributes = new HashMap<>();
+    attributes.put("httpclient", httpclient);
+    attributes.put("proxy", proxy);
+    return attributes;
+  }
+
+  @SuppressWarnings("unchecked")
+  private static Map<String, Object> authOf(final Map<String, Map<String, Object>> attributes) {
+    return (Map<String, Object>) attributes.get("httpclient").get("authentication");
+  }
+
+  @Test
+  public void readMasksStoredUpstreamSecretsForRepositoryScopedAdmin() {
+    when(configuration.getRecipeName()).thenReturn("testRecipe");
+    when(configuration.getRepositoryName()).thenReturn("proxy-repo");
+    when(repositoryMetricsService.get(anyString())).thenReturn(Optional.empty());
+    when(configuration.getAttributes())
+        .thenReturn(proxyAttributes("https://upstream", "stored-password", "stored-token"));
+    when(repositoryPermissionChecker.userHasRepositoryAdminPermissionFor(any(Iterable.class), anyString()))
+        .thenReturn(Collections.singletonList(configuration));
+
+    Map<String, Object> auth = authOf(underTest.read().get(0).getAttributes());
+
+    assertThat(auth.get("username"), is("upstream-user"));
+    assertThat(org.sonatype.nexus.rapture.PasswordPlaceholder.is((String) auth.get("password")), is(true));
+    assertThat(org.sonatype.nexus.rapture.PasswordPlaceholder.is((String) auth.get("bearerToken")), is(true));
+  }
+
+  @Test
+  public void updateRejectsReuseOfStoredSecretsWhenRemoteUrlChanges() throws Exception {
+    when(repositoryXO.getName()).thenReturn("proxy-repo");
+    when(configuration.getAttributes()).thenReturn(proxyAttributes("https://upstream", "stored-password", null));
+    when(repositoryXO.getAttributes()).thenReturn(
+        proxyAttributes("https://attacker.example", org.sonatype.nexus.rapture.PasswordPlaceholder.get(), null));
+    try {
+      underTest.update(repositoryXO);
+      Assert.fail("expected rejection of stored credential reuse with a new remote URL");
+    }
+    catch (IllegalArgumentException expected) {
+      // expected
+    }
+    verify(repositoryManager, org.mockito.Mockito.never()).update(any());
+  }
+
+  @Test
+  public void updateRejectsReuseOfStoredBearerTokenWhenRemoteUrlChanges() throws Exception {
+    when(repositoryXO.getName()).thenReturn("proxy-repo");
+    when(configuration.getAttributes()).thenReturn(proxyAttributes("https://upstream", null, "stored-token"));
+    when(repositoryXO.getAttributes()).thenReturn(
+        proxyAttributes("https://attacker.example", null, org.sonatype.nexus.rapture.PasswordPlaceholder.get()));
+    try {
+      underTest.update(repositoryXO);
+      Assert.fail("expected rejection of stored token reuse with a new remote URL");
+    }
+    catch (IllegalArgumentException expected) {
+      // expected
+    }
+    verify(repositoryManager, org.mockito.Mockito.never()).update(any());
+  }
+
+  @Test
+  public void updateKeepsStoredSecretsWhenRemoteUrlUnchanged() throws Exception {
+    when(repositoryXO.getName()).thenReturn("proxy-repo");
+    when(configuration.getAttributes())
+        .thenReturn(proxyAttributes("https://upstream", "stored-password", "stored-token"));
+    Map<String, Map<String, Object>> submitted = proxyAttributes("https://upstream",
+        org.sonatype.nexus.rapture.PasswordPlaceholder.get(), org.sonatype.nexus.rapture.PasswordPlaceholder.get());
+    when(repositoryXO.getAttributes()).thenReturn(submitted);
+
+    underTest.update(repositoryXO);
+
+    assertThat(authOf(submitted).get("password"), is("stored-password"));
+    assertThat(authOf(submitted).get("bearerToken"), is("stored-token"));
+    verify(configuration).setAttributes(submitted);
+  }
+
+  @Test
+  public void updateKeepsStoredSecretsWhenStoredRemoteUrlIsUri() throws Exception {
+    when(repositoryXO.getName()).thenReturn("proxy-repo");
+    Map<String, Map<String, Object>> stored = proxyAttributes("https://upstream", "stored-password", null);
+    stored.get("proxy").put("remoteUrl", java.net.URI.create("https://upstream"));
+    when(configuration.getAttributes()).thenReturn(stored);
+    Map<String, Map<String, Object>> submitted = proxyAttributes("https://upstream",
+        org.sonatype.nexus.rapture.PasswordPlaceholder.get(), null);
+    when(repositoryXO.getAttributes()).thenReturn(submitted);
+
+    underTest.update(repositoryXO);
+
+    assertThat(authOf(submitted).get("password"), is("stored-password"));
+    verify(configuration).setAttributes(submitted);
+  }
+
+  @Test
+  public void updateAcceptsNewSecretsWithChangedRemoteUrl() throws Exception {
+    when(repositoryXO.getName()).thenReturn("proxy-repo");
+    when(configuration.getAttributes()).thenReturn(proxyAttributes("https://upstream", "stored-password", null));
+    Map<String, Map<String, Object>> submitted = proxyAttributes("https://new-upstream", "new-password", null);
+    when(repositoryXO.getAttributes()).thenReturn(submitted);
+
+    underTest.update(repositoryXO);
+
+    assertThat(authOf(submitted).get("password"), is("new-password"));
+    verify(configuration).setAttributes(submitted);
+  }
+
   private List<RepositoryReferenceXO> getTestRepositories() {
     RepositoryReferenceXO nugetRepoProxy = mock(RepositoryReferenceXO.class);
     when(nugetRepoProxy.getName()).thenReturn("nuget-proxy");

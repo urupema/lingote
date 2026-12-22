@@ -278,26 +278,7 @@ public class RepositoryUiService
     Repository repository = repositoryManager.get(repositoryXO.getName());
     securityHelper.ensurePermitted(adminPermission(repository, BreadActions.EDIT));
 
-    // Replace stored password
-    Optional.of(repositoryXO)
-        .map(RepositoryXO::getAttributes)
-        .map(attr -> attr.get("httpclient"))
-        .map(httpclient -> httpclient.get("authentication"))
-        .map(Map.class::cast)
-        .ifPresent(authentication -> {
-          String password = (String) authentication.get("password");
-          if (PasswordPlaceholder.is(password)) {
-            Optional.of(repository)
-                .map(Repository::getConfiguration)
-                .map(Configuration::getAttributes)
-                .map(attr -> attr.get("httpclient"))
-                .map(Map.class::cast)
-                .map(httpclient -> httpclient.get("authentication"))
-                .map(Map.class::cast)
-                .map(storedAuthentication -> storedAuthentication.get("password"))
-                .ifPresent(storedPassword -> authentication.put("password", storedPassword));
-          }
-        });
+    restoreStoredSecrets(repository, repositoryXO.getAttributes());
 
     initializeCleanupAttributes(repositoryXO);
 
@@ -394,12 +375,61 @@ public class RepositoryUiService
     return BaseUrlHolder.get() + "/repository/" + repositoryName + "/"; // trailing slash is important
   }
 
-  private static Map<String, Map<String, Object>> filterAttributes(final Map<String, Map<String, Object>> attributes) {
-    Optional.ofNullable(attributes)
+  private static final String[] SECRET_KEYS = {"password", "bearerToken"};
+
+  @SuppressWarnings("unchecked")
+  private static Optional<Map<String, Object>> authenticationOf(final Map<String, Map<String, Object>> attributes) {
+    return Optional.ofNullable(attributes)
         .map(attr -> attr.get("httpclient"))
         .map(httpclient -> httpclient.get("authentication"))
-        .map(Map.class::cast)
-        .ifPresent(authentication -> authentication.put("password", PasswordPlaceholder.get()));
+        .filter(Map.class::isInstance)
+        .map(Map.class::cast);
+  }
+
+  private static String remoteUrlOf(final Map<String, Map<String, Object>> attributes) {
+    return Optional.ofNullable(attributes)
+        .map(attr -> attr.get("proxy"))
+        .map(proxy -> proxy.get("remoteUrl"))
+        .map(Object::toString)
+        .orElse(null);
+  }
+
+  /**
+   * Replaces secret placeholders with the stored secrets. Stored secrets may only be reused for the same upstream;
+   * otherwise a user able to edit the repository could redirect them to a host of their choosing.
+   */
+  private static void restoreStoredSecrets(
+      final Repository repository,
+      final Map<String, Map<String, Object>> submitted)
+  {
+    authenticationOf(submitted).ifPresent(authentication -> {
+      Map<String, Map<String, Object>> stored = repository.getConfiguration().getAttributes();
+      Map<String, Object> storedAuthentication = authenticationOf(stored).orElse(Collections.emptyMap());
+      for (String key : SECRET_KEYS) {
+        Object value = authentication.get(key);
+        if (value instanceof String && PasswordPlaceholder.is((String) value)) {
+          Object storedSecret = storedAuthentication.get(key);
+          if (storedSecret == null) {
+            authentication.remove(key);
+            continue;
+          }
+          if (!Objects.equals(remoteUrlOf(stored), remoteUrlOf(submitted))) {
+            throw new IllegalArgumentException("Upstream credentials must be re-entered when the remote URL changes");
+          }
+          authentication.put(key, storedSecret);
+        }
+      }
+    });
+  }
+
+  private static Map<String, Map<String, Object>> filterAttributes(final Map<String, Map<String, Object>> attributes) {
+    authenticationOf(attributes).ifPresent(authentication -> {
+      for (String key : SECRET_KEYS) {
+        if (authentication.get(key) != null) {
+          authentication.put(key, PasswordPlaceholder.get());
+        }
+      }
+    });
     return attributes;
   }
 
