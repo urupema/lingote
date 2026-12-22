@@ -601,3 +601,10 @@ reporting counts. Shiro 2.2.1 and 3.0.2 migration attempts failed compilation or
 test discovery due module/API changes. Logback 1.5 with SLF4J 2 and Jetty 12
 remain separate migrations. The Trivy policy has not been weakened and merge
 remains blocked.
+
+
+The first CI run for the remediation commit exposed a clean-build error in
+`DefaultMimeSupport`: Tika 3 moved `RESOURCE_NAME_KEY` to
+`TikaCoreProperties`. Both uses now reference the new constant; a clean focused
+Maven reactor completed successfully with 13 tests. The correction is committed
+and pushed; the full CI build and Trivy workflow are being rerun.
