@@ -691,3 +691,19 @@ passed. The remote full build rerun still has no result; Trivy remains red.
   BUILD SUCCESS, 33 task-logging tests plus the cleanup plugin tests passed.
 - Push the dependency-scope fix and rerun both PR checks. The PR cannot merge
   while Trivy is red.
+
+## Trivy state after e676bbdf (2026-12-22)
+
+- Local Trivy 0.77.0, workflow options (`trivy.yaml`, vuln/misconfig/secret,
+  all severities, `ignore-unfixed=false`), cached DB, no policy change:
+  636 findings (H130 M224 L282), 0 misconfig, 0 Yarn, 0 Logback, 0 Tika.
+- Remaining families only:
+  - Shiro 1.13.0 core/web: 564 (6 advisories × 94 POMs). Fixes in 2.1.0–3.0.0;
+    3.0.x needs Jakarta servlet, and the previous 3.0.2 attempt broke javax
+    filters and `$shiro1$` hash characterization. 2.2.1 attempt also failed.
+  - Jetty 9.4.58 http/security/server: 72. Fix 9.4.63 is not on the
+    configured Maven Central (run #29); other fixes need Jetty 10/11/12 with a
+    newer pax-web/Karaf line.
+- No narrow compatible fix exists; no code changed. Next slices: Jakarta +
+  Jetty 12 + pax-web/Karaf migration, then Shiro 2/3 with a `$shiro1$`
+  hash-compatibility test first. Merge remains blocked.
