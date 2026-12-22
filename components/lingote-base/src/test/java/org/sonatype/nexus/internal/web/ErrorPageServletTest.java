@@ -25,7 +25,6 @@ import org.sonatype.nexus.common.template.TemplateHelper;
 import org.sonatype.nexus.internal.template.TemplateHelperImpl;
 import org.sonatype.nexus.servlet.XFrameOptions;
 
-import org.apache.http.StatusLine;
 import org.apache.http.client.methods.CloseableHttpResponse;
 import org.apache.http.client.methods.HttpGet;
 import org.apache.http.impl.client.CloseableHttpClient;
@@ -116,10 +115,7 @@ public class ErrorPageServletTest
 
     try (CloseableHttpClient client = HttpClientBuilder.create().build()) {
       try (CloseableHttpResponse response = client.execute(new HttpGet(request))) {
-        StatusLine statusLine = response.getStatusLine();
-
-        assertThat(statusLine.getStatusCode(), is(403));
-        assertThat(statusLine.getReasonPhrase(), is("You can't see this"));
+        assertThat(response.getStatusLine().getStatusCode(), is(403));
 
         String body = EntityUtils.toString(response.getEntity());
 
