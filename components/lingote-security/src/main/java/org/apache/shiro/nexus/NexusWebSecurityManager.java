@@ -18,18 +18,24 @@ import java.util.Set;
 import javax.inject.Inject;
 import javax.inject.Named;
 import javax.inject.Provider;
+import javax.servlet.ServletRequest;
 
 import org.sonatype.goodies.common.Time;
 import org.sonatype.nexus.cache.CacheHelper;
 import org.sonatype.nexus.common.event.EventManager;
 import org.sonatype.nexus.security.UserIdMdcHelper;
+import org.sonatype.nexus.security.authc.AuthenticationAttemptGuard;
 import org.sonatype.nexus.security.authc.AuthenticationEvent;
 import org.sonatype.nexus.security.authc.AuthenticationFailureReason;
 import org.sonatype.nexus.security.authc.LoginEvent;
 import org.sonatype.nexus.security.authc.NexusAuthenticationException;
 
 import org.apache.shiro.authc.AuthenticationException;
+import org.apache.shiro.authc.AuthenticationInfo;
 import org.apache.shiro.authc.AuthenticationToken;
+import org.apache.shiro.authc.UsernamePasswordToken;
+import org.apache.shiro.util.ThreadContext;
+import org.apache.shiro.web.subject.WebSubject;
 import org.apache.shiro.session.mgt.eis.CachingSessionDAO;
 import org.apache.shiro.session.mgt.eis.SessionDAO;
 import org.apache.shiro.subject.Subject;
@@ -50,12 +56,16 @@ public class NexusWebSecurityManager
 {
   private final Provider<EventManager> eventManager;
 
+  private final AuthenticationAttemptGuard attemptGuard;
+
   @Inject
   public NexusWebSecurityManager(final Provider<EventManager> eventManager,
                                  final Provider<CacheHelper> cacheHelper,
-                                 @Named("${nexus.shiro.cache.defaultTimeToLive:-2m}") final Provider<Time> defaultTimeToLive)
+                                 @Named("${nexus.shiro.cache.defaultTimeToLive:-2m}") final Provider<Time> defaultTimeToLive,
+                                 final AuthenticationAttemptGuard attemptGuard)
   {
     this.eventManager = checkNotNull(eventManager);
+    this.attemptGuard = checkNotNull(attemptGuard);
     setCacheManager(new ShiroJCacheManagerAdapter(cacheHelper, defaultTimeToLive));
     //explicitly disable rememberMe
     this.setRememberMeManager(null); 
@@ -71,6 +81,44 @@ public class NexusWebSecurityManager
   {
     eventManager.get()
         .post(new AuthenticationEvent(token.getPrincipal().toString(), successful, authenticationFailureReasons));
+  }
+
+  /**
+   * Single entry point for every credential check (login, re-authentication, password change), so remote password
+   * guessing is limited here regardless of the route (CVE-2026-3329).
+   */
+  @Override
+  public AuthenticationInfo authenticate(final AuthenticationToken token) {
+    attachClientHost(token);
+    attemptGuard.checkAllowed(token);
+    AuthenticationInfo info;
+    try {
+      info = super.authenticate(token);
+    }
+    catch (AuthenticationException e) {
+      attemptGuard.recordFailure(token);
+      throw e;
+    }
+    attemptGuard.recordSuccess(token);
+    return info;
+  }
+
+  /**
+   * Programmatic logins (UI session/ExtDirect, re-authentication tickets, change password) build tokens without a
+   * host. Fill it from the current web request so failures are keyed per client instead of on one shared key that
+   * any client could use to lock everybody out.
+   */
+  private static void attachClientHost(final AuthenticationToken token) {
+    if (!(token instanceof UsernamePasswordToken) || ((UsernamePasswordToken) token).getHost() != null) {
+      return;
+    }
+    Subject subject = ThreadContext.getSubject();
+    if (subject instanceof WebSubject) {
+      ServletRequest request = ((WebSubject) subject).getServletRequest();
+      if (request != null) {
+        ((UsernamePasswordToken) token).setHost(request.getRemoteAddr());
+      }
+    }
   }
 
   /**
