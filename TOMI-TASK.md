@@ -484,3 +484,30 @@ unchanged. Verification:
   plugins/lingote-script-plugin test -Dtest=ScriptPrivilegeApiResourceTest` —
   5 passed.
 - The full 117-module CI build must be rerun on the pushed commit.
+
+## Handoff — Docker Compose local runtime
+
+Added `compose.yaml` for the existing packaging-only image. The service runs as
+UID/GID 200, persists `/lingote-data` in a named volume, maps ports 8081 and
+5000, checks `/service/rest/v1/status`, and gets 120 seconds for shutdown.
+`prepare-compose-context.sh` reuses one built assembly ZIP or builds the
+`lingote-base-template` reactor and stages only the ZIP, Dockerfile and
+registry bootstrap script under `target/image-context`.
+
+### RED → GREEN and verification
+
+- Added Compose and context-helper contract tests first. RED: both failed
+  because the Compose file and helper did not exist.
+- `python3 -m unittest discover -s tests -p '*_test.py'` — 33 tests passed.
+- `docker compose config --quiet` and `sh -n
+  packaging/oci/prepare-compose-context.sh` passed.
+- Prepared the context, built with `docker compose build lingote`, started the
+  service, observed `healthy` and HTTP 200 from `/service/rest/v1/status`, then
+  stopped the container. The named data volume remained present.
+
+### Limits
+
+Compose is a single-instance local setup using embedded H2. Port 5000 is mapped
+but Docker pushes require a Docker hosted repository to be configured first.
+This is not an active/active deployment. Container workflow and bootstrap
+changes were already present in the worktree and were included with this task.

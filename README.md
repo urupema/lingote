@@ -70,6 +70,31 @@ To run Nexus Repository, after building, unzip the assembly and start the server
 
 The `lingote-base-template` assembly is based on the upstream Nexus Repository OSS distribution.
 
+### Docker Compose
+
+Prepare the image context from the Maven assembly, then build and start Lingote:
+
+```shell
+./packaging/oci/prepare-compose-context.sh
+docker compose up --build -d
+docker compose ps
+```
+
+The Compose service runs as UID/GID `200`, persists the complete data directory
+in the named volume `lingote-data`, publishes the REST service on port `8081`
+and maps Docker repository traffic to port `5000`. The Docker hosted repository
+must be configured in Nexus before port `5000` accepts registry traffic. The
+container health check uses `/service/rest/v1/status`; graceful shutdown allows
+120 seconds.
+
+Read the generated first-run administrator password with
+`docker compose exec lingote cat /lingote-data/admin.password`.
+`docker compose down` keeps the data volume; `docker compose down --volumes`
+removes it.
+
+This Compose setup runs one Lingote instance with the embedded H2 datastore.
+It is for local use and does not provide active/active availability.
+
 ## Security and Kubernetes
 
 See [security status, vulnerability scanning, and Kubernetes availability limits](SEGURANCA-HA.md).

@@ -20,16 +20,21 @@ FROM ${JRE_IMAGE}
 LABEL org.opencontainers.image.title="lingote-nexus-oss" \
       org.opencontainers.image.licenses="EPL-1.0" \
       org.opencontainers.image.description="Lingote fork of Nexus Repository OSS"
-RUN groupadd --system --gid 200 lingote \
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends curl \
+ && rm -rf /var/lib/apt/lists/* \
+ && groupadd --system --gid 200 lingote \
  && useradd --system --uid 200 --gid 200 --home-dir /lingote-data --no-create-home lingote \
  && mkdir -p /lingote-data /usr/share/doc/lingote \
  && chown 200:200 /lingote-data
 COPY --from=unpack /opt/lingote /opt/lingote
-RUN cp /opt/lingote/OSS-LICENSE.txt /opt/lingote/NOTICE.txt /usr/share/doc/lingote/
+COPY registry-bootstrap.sh /opt/lingote/bin/registry-bootstrap
+RUN cp /opt/lingote/OSS-LICENSE.txt /opt/lingote/NOTICE.txt /usr/share/doc/lingote/ \
+ && chmod 0555 /opt/lingote/bin/registry-bootstrap
 ENV KARAF_DATA=/lingote-data \
     JAVA_MAX_MEM=2703m
 VOLUME ["/lingote-data"]
-EXPOSE 8081
+EXPOSE 8081 5000
 USER 200:200
 WORKDIR /opt/lingote
 ENTRYPOINT ["/opt/lingote/bin/nexus", "server"]

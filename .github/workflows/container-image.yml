@@ -49,6 +49,7 @@ jobs:
         run: |
           mkdir -p image-context
           cp assemblies/lingote-base-template/target/lingote-base-template-*.zip image-context/
+          cp packaging/oci/registry-bootstrap.sh image-context/
           test "$(ls image-context/*.zip | wc -l)" -eq 1
 
       - name: Build image

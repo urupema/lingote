@@ -1,12 +1,18 @@
 """Contracts for the packaging-only OCI image and its release workflow."""
 
 from pathlib import Path
+import os
+import subprocess
+import tempfile
 import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
 DOCKERFILE = ROOT / "packaging" / "oci" / "Dockerfile"
 WORKFLOW = ROOT / ".github" / "workflows" / "container-image.yml"
+BOOTSTRAP = ROOT / "packaging" / "oci" / "registry-bootstrap.sh"
+COMPOSE = ROOT / "compose.yaml"
+PREPARE_CONTEXT = ROOT / "packaging" / "oci" / "prepare-compose-context.sh"
 
 
 class ContainerImageContractTest(unittest.TestCase):
@@ -34,6 +40,111 @@ class ContainerImageContractTest(unittest.TestCase):
         # `run` starts the local console, which shuts down on closed stdin.
         content = DOCKERFILE.read_text()
         self.assertIn('ENTRYPOINT ["/opt/lingote/bin/nexus", "server"]', content)
+
+    def test_compose_runs_the_image_with_persistent_data_and_both_ports(self):
+        self.assertTrue(COMPOSE.is_file(), "root Compose file is missing")
+        content = COMPOSE.read_text()
+        self.assertIn("lingote-nexus-oss:local", content)
+        self.assertIn("./target/image-context", content)
+        self.assertIn("${LINGOTE_HTTP_PORT:-8081}:8081", content)
+        self.assertIn("${LINGOTE_DOCKER_PORT:-5000}:5000", content)
+        self.assertIn("lingote-data:/lingote-data", content)
+        self.assertIn("/service/rest/v1/status", content)
+        self.assertIn("stop_grace_period: 120s", content)
+        self.assertIn('user: "200:200"', content)
+
+    def test_compose_context_helper_builds_or_reuses_one_assembly_zip(self):
+        self.assertTrue(PREPARE_CONTEXT.is_file(), "Compose context helper is missing")
+        self.assertTrue(os.access(PREPARE_CONTEXT, os.X_OK), "Compose context helper must be executable")
+        content = PREPARE_CONTEXT.read_text()
+        self.assertIn('"$(dirname -- "$0")/../.."', content)
+        self.assertIn("assemblies/lingote-base-template", content)
+        self.assertIn("-DskipTests", content)
+        self.assertIn("registry-bootstrap.sh", content)
+        self.assertIn("target/image-context", content)
+
+    def test_registry_bootstrap_is_bundled_for_the_cluster_job(self):
+        self.assertTrue(BOOTSTRAP.is_file(), "registry bootstrap script is missing")
+        dockerfile = DOCKERFILE.read_text()
+        workflow = WORKFLOW.read_text()
+        self.assertIn("curl", dockerfile)
+        self.assertIn("registry-bootstrap.sh", dockerfile)
+        self.assertIn("cp packaging/oci/registry-bootstrap.sh image-context/", workflow)
+
+    def test_registry_bootstrap_creates_the_hosted_repository_and_token_realm(self):
+        self.assertTrue(BOOTSTRAP.is_file(), "registry bootstrap script is missing")
+        script = BOOTSTRAP.read_text()
+        self.assertIn("/service/rest/v1/status", script)
+        self.assertIn("/service/rest/v1/repositories/docker/hosted/lingote", script)
+        self.assertIn("DockerToken", script)
+        self.assertIn('"httpPort": 5000', script)
+
+    def test_registry_bootstrap_creates_missing_repository_after_nexus_is_ready(self):
+        self.assertTrue(BOOTSTRAP.is_file(), "registry bootstrap script is missing")
+        with tempfile.TemporaryDirectory() as temporary:
+            tool_dir = Path(temporary) / "bin"
+            tool_dir.mkdir()
+            call_log = Path(temporary) / "curl.log"
+            curl = tool_dir / "curl"
+            curl.write_text(
+                "#!/bin/sh\n"
+                "printf '%s\\n' \"$*\" >> \"$CURL_LOG\"\n"
+                "case \"$*\" in\n"
+                "  *'/repositories/docker/hosted/lingote'*) printf 404 ;;\n"
+                "esac\n"
+            )
+            curl.chmod(0o755)
+            env = os.environ | {
+                "PATH": f"{tool_dir}:{os.environ['PATH']}",
+                "CURL_LOG": str(call_log),
+                "NEXUS_ADMIN_PASSWORD": "test-password-not-for-logs",
+            }
+            result = subprocess.run([str(BOOTSTRAP)], env=env, capture_output=True, text=True, check=False)
+
+            self.assertEqual(0, result.returncode, result.stderr)
+            self.assertNotIn(env["NEXUS_ADMIN_PASSWORD"], result.stdout + result.stderr)
+            calls = call_log.read_text()
+            self.assertIn("/service/rest/v1/status", calls)
+            self.assertIn("--request POST", calls)
+            self.assertIn("/service/rest/v1/repositories/docker/hosted", calls)
+            self.assertIn("--request PUT", calls)
+            self.assertIn("/service/rest/v1/security/realms/active", calls)
+
+    def test_registry_bootstrap_requires_password_without_echoing_it(self):
+        self.assertTrue(BOOTSTRAP.is_file(), "registry bootstrap script is missing")
+        env = os.environ.copy()
+        env.pop("NEXUS_ADMIN_PASSWORD", None)
+        result = subprocess.run([str(BOOTSTRAP)], env=env, capture_output=True, text=True, check=False)
+        self.assertNotEqual(0, result.returncode)
+        self.assertNotIn("NEXUS_ADMIN_PASSWORD", result.stdout + result.stderr)
+
+    def test_registry_bootstrap_updates_an_existing_repository(self):
+        self.assertTrue(BOOTSTRAP.is_file(), "registry bootstrap script is missing")
+        with tempfile.TemporaryDirectory() as temporary:
+            tool_dir = Path(temporary) / "bin"
+            tool_dir.mkdir()
+            call_log = Path(temporary) / "curl.log"
+            curl = tool_dir / "curl"
+            curl.write_text(
+                "#!/bin/sh\n"
+                "printf '%s\\n' \"$*\" >> \"$CURL_LOG\"\n"
+                "case \"$*\" in\n"
+                "  *'/repositories/docker/hosted/lingote'*) printf 200 ;;\n"
+                "esac\n"
+            )
+            curl.chmod(0o755)
+            env = os.environ | {
+                "PATH": f"{tool_dir}:{os.environ['PATH']}",
+                "CURL_LOG": str(call_log),
+                "NEXUS_ADMIN_PASSWORD": "test-password-not-for-logs",
+            }
+            result = subprocess.run([str(BOOTSTRAP)], env=env, capture_output=True, text=True, check=False)
+
+            self.assertEqual(0, result.returncode, result.stderr)
+            calls = call_log.read_text()
+            self.assertIn("--request PUT", calls)
+            self.assertIn("/service/rest/v1/repositories/docker/hosted/lingote", calls)
+            self.assertNotIn("--request POST", calls)
 
     def test_workflow_publishes_only_from_manual_main_dispatch_with_valid_tag(self):
         self.assertTrue(WORKFLOW.is_file(), "container image workflow is missing")
