@@ -29,6 +29,7 @@ import static java.util.Collections.singletonList;
 import static java.util.stream.Collectors.toList;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.junit.Assert.assertThrows;
 
 /**
  * Added this test class in addition to the RealmManagerImplTest class, so I can have different setup that utilizes more
@@ -55,11 +56,13 @@ public class RealmManagerImplAuthorizingRealmTest
   public void testGetAndSetConfiguredRealmIds() {
     assertThat(underTest.getConfiguredRealmIds(), is(asList("MockRealmA", "MockRealmB", "MockRealmC")));
 
-    underTest.setConfiguredRealmIds(asList("MockRealmA", "InvalidMockRealm"));
+    assertThrows(IllegalArgumentException.class,
+        () -> underTest.setConfiguredRealmIds(asList("MockRealmA", "InvalidMockRealm")));
+    underTest.setConfiguredRealmIds(singletonList("MockRealmA"));
     assertThat(underTest.getConfiguredRealmIds(), is(singletonList("MockRealmA")));
 
     underTest.enableRealm("MockRealmC");
-    underTest.enableRealm("MockRealmD");
+    assertThrows(IllegalArgumentException.class, () -> underTest.enableRealm("MockRealmD"));
     assertThat(underTest.getConfiguredRealmIds(), is(asList("MockRealmA", "MockRealmC")));
 
     underTest.disableRealm("MockRealmA");
@@ -78,12 +81,11 @@ public class RealmManagerImplAuthorizingRealmTest
     assertThat(underTest.getConfiguredRealmIds(true), is(asList("MockRealmA", AuthorizingRealmImpl.NAME)));
 
     underTest.enableRealm("MockRealmC");
-    underTest.enableRealm("MockRealmD");
+    assertThrows(IllegalArgumentException.class, () -> underTest.enableRealm("MockRealmD"));
     assertThat(underTest.getConfiguredRealmIds(true),
-        is(asList("MockRealmA", "MockRealmC", "MockRealmD", AuthorizingRealmImpl.NAME)));
+        is(asList("MockRealmA", "MockRealmC", AuthorizingRealmImpl.NAME)));
 
     underTest.disableRealm("MockRealmA");
-    underTest.disableRealm("MockRealmD");
     assertThat(underTest.getConfiguredRealmIds(true), is(asList("MockRealmC", AuthorizingRealmImpl.NAME)));
 
     underTest.disableRealm("MockRealmC");
@@ -172,13 +174,15 @@ public class RealmManagerImplAuthorizingRealmTest
   @Test
   public void testGetConfiguredRealmIdsOnlyReturnsValidRealms() {
 
-    underTest.setConfiguredRealmIds(asList("MockRealmA", "MockRealmC", "InvalidMockRealmA", "InvalidMockRealmB"));
+    assertThrows(IllegalArgumentException.class, () -> underTest
+        .setConfiguredRealmIds(asList("MockRealmA", "MockRealmC", "InvalidMockRealmA", "InvalidMockRealmB")));
+    underTest.setConfiguredRealmIds(asList("MockRealmA", "MockRealmC"));
     assertThat(underTest.getConfiguredRealmIds(), is(asList("MockRealmA", "MockRealmC")));
 
     underTest.disableRealm("MockRealmA");
     underTest.enableRealm("MockRealmC");
-    underTest.enableRealm("InvalidMockRealmA");
-    underTest.enableRealm("InvalidMockRealmX");
+    assertThrows(IllegalArgumentException.class, () -> underTest.enableRealm("InvalidMockRealmA"));
+    assertThrows(IllegalArgumentException.class, () -> underTest.enableRealm("InvalidMockRealmX", 0));
     assertThat(underTest.getConfiguredRealmIds(), is(singletonList("MockRealmC")));
   }
 

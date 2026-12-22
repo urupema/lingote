@@ -14,6 +14,7 @@ package org.sonatype.nexus.security.internal;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -240,19 +241,11 @@ public class RealmManagerImpl
     for (String configuredRealmId : configuredRealmIds) {
       Realm realm = availableRealms.get(configuredRealmId);
 
-      // FIXME: Resolve what purpose this is for, looks like legacy?
+      // only registered realm components are installed; configured ids are never resolved as class names
       if (realm == null) {
-        log.debug("Failed to look up realm '{}' as a component, trying reflection", configuredRealmId);
-        // If that fails, will simply use reflection to load
-        try {
-          realm = (Realm) getClass().getClassLoader().loadClass(configuredRealmId).newInstance();
-        }
-        catch (Exception e) {
-          log.error("Unable to lookup security realms", e);
-        }
+        log.warn("Ignoring unknown realm '{}'", configuredRealmId);
       }
-
-      if (realm != null) {
+      else {
         result.add(realm);
       }
     }
@@ -283,6 +276,7 @@ public class RealmManagerImpl
   @Override
   public void enableRealm(final String realmName) {
     checkNotNull(realmName);
+    checkRealmsRegistered(Collections.singletonList(realmName));
 
     log.debug("Enabling realm: {}", realmName);
     RealmConfiguration model = getConfiguration();
@@ -297,6 +291,8 @@ public class RealmManagerImpl
 
   @Override
   public void enableRealm(final String realmName, final int index) {
+    checkNotNull(realmName);
+    checkRealmsRegistered(Collections.singletonList(realmName));
     List<String> configuredRealms = new ArrayList<>(getConfiguration().getRealmNames());
     configuredRealms.remove(realmName);
 
@@ -461,6 +457,8 @@ public class RealmManagerImpl
   @Override
   @Guarded(by = STARTED)
   public void setConfiguredRealmIds(final List<String> realmIds) {
+    checkNotNull(realmIds);
+    checkRealmsRegistered(realmIds);
     List<String> realmIdsToSave = new ArrayList<>(realmIds);
 
     RealmConfiguration realmConfiguration = getConfiguration();
@@ -475,6 +473,18 @@ public class RealmManagerImpl
       // remove existing if necessary, to make sure realm is always last
       realmIds.remove(AuthorizingRealmImpl.NAME);
       realmIds.add(AuthorizingRealmImpl.NAME);
+    }
+  }
+
+  /**
+   * Rejects realm ids that do not name a registered realm component.
+   */
+  private void checkRealmsRegistered(final Collection<String> realmIds) {
+    List<String> unknown = realmIds.stream()
+        .filter(id -> id == null || (!availableRealms.containsKey(id) && !AuthorizingRealmImpl.NAME.equals(id)))
+        .collect(toList());
+    if (!unknown.isEmpty()) {
+      throw new IllegalArgumentException("Unknown realmIds: " + unknown);
     }
   }
 }

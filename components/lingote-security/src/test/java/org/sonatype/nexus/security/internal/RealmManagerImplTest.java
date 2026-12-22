@@ -33,7 +33,11 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.is;
+import static org.junit.Assert.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -96,5 +100,72 @@ public class RealmManagerImplTest
 
     RealmConfiguration storeConfig = eventCaptor.getValue().getConfiguration();
     assertThat(storeConfig.getRealmNames(), is(eventConfig.getRealmNames()));
+  }
+
+  // CVE-2026-17593: only registered realm components may be persisted or instantiated
+
+  private static final String CLASS_NAME_REALM = UnregisteredReflectiveRealm.class.getName();
+
+  @Test
+  public void setConfiguredRealmIdsRejectsUnregisteredRealm() throws Exception {
+    manager.start();
+    assertThrows(IllegalArgumentException.class,
+        () -> manager.setConfiguredRealmIds(ImmutableList.of("A", CLASS_NAME_REALM)));
+    verify(configStore, never()).save(any());
+  }
+
+  @Test
+  public void enableRealmRejectsUnregisteredRealm() throws Exception {
+    manager.start();
+    assertThrows(IllegalArgumentException.class, () -> manager.enableRealm(CLASS_NAME_REALM));
+    assertThrows(IllegalArgumentException.class, () -> manager.enableRealm(CLASS_NAME_REALM, 0));
+    verify(configStore, never()).save(any());
+  }
+
+  @Test
+  public void setConfiguredRealmIdsAcceptsRegisteredRealms() throws Exception {
+    manager.start();
+    manager.setConfiguredRealmIds(ImmutableList.of("B", "A"));
+    ArgumentCaptor<RealmConfiguration> saved = ArgumentCaptor.forClass(RealmConfiguration.class);
+    verify(configStore).save(saved.capture());
+    assertThat(saved.getValue().getRealmNames(), contains("B", "A", AuthorizingRealmImpl.NAME));
+  }
+
+  @Test
+  public void storedUnregisteredRealmIsNotInstantiatedReflectively() throws Exception {
+    RealmConfiguration stored = new TestRealmConfiguration();
+    stored.setRealmNames(new java.util.ArrayList<>(ImmutableList.of("A", CLASS_NAME_REALM)));
+    when(configStore.load()).thenReturn(stored);
+    UnregisteredReflectiveRealm.instances = 0;
+
+    manager.start();
+
+    assertThat(UnregisteredReflectiveRealm.instances, is(0));
+    ArgumentCaptor<java.util.List> installed = ArgumentCaptor.forClass(java.util.List.class);
+    verify(securityManager).setRealms(installed.capture());
+    assertThat((java.util.List<Realm>) installed.getValue(), contains(realmA));
+  }
+
+  @Test
+  public void remoteEventWithUnregisteredRealmIsNotInstantiatedReflectively() throws Exception {
+    RealmConfiguration eventConfig = new TestRealmConfiguration();
+    eventConfig.setRealmNames(new java.util.ArrayList<>(ImmutableList.of(CLASS_NAME_REALM, "B")));
+    when(configEvent.isLocal()).thenReturn(false);
+    when(configEvent.getConfiguration()).thenReturn(eventConfig);
+    UnregisteredReflectiveRealm.instances = 0;
+
+    manager.on(configEvent);
+
+    assertThat(UnregisteredReflectiveRealm.instances, is(0));
+  }
+
+  public static class UnregisteredReflectiveRealm
+      extends org.apache.shiro.realm.SimpleAccountRealm
+  {
+    static int instances;
+
+    public UnregisteredReflectiveRealm() {
+      instances++;
+    }
   }
 }
