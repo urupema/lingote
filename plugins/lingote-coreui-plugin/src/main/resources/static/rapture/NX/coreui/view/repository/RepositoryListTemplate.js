@@ -77,6 +77,7 @@ Ext.define('NX.coreui.view.repository.RepositoryListTemplate', {
         stateId: 'blobStoreName',
         flex: 1,
         hidden: me.hideBlobStore,
+        renderer: Ext.htmlEncode
       },
       {
         header: NX.I18n.get('Repository_RepositoryList_Status_Header'), dataIndex: 'status', stateId: 'status', flex: 1,
