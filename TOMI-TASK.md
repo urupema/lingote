@@ -628,3 +628,15 @@ and pushed; the full CI build and Trivy workflow are being rerun.
   Maven `bin` on PATH passed.
 - `python3 -m unittest discover -s tests -p '*_test.py'`: 42 passed, 2 skipped.
 - GitHub Trivy and build checks after pushing the lockfile update are pending.
+
+## Handoff — Jetty Trivy remediation
+
+GitHub Code Scanning alert #2573 on the PR merge ref identifies
+`org.eclipse.jetty:jetty-security` 9.4.58.v20250814 (CVE-2026-10050, High),
+with 9.4.63 listed as fixed. Updated the centralized `eclipse-jetty.version`
+to 9.4.63 and pushed commit `5b3b256`. GitHub run #28 is pending. Local
+Trivy could not reproduce the GitHub alert: its scan reported 0 vulnerabilities
+both with and without development dependencies. The local Docker daemon became
+unavailable before the Maven-populated scan could be repeated. Do not mark the
+Trivy task complete or merge until the remote scan result and remaining alerts
+are reviewed.
