@@ -25,6 +25,11 @@ class AutomationContractTest(unittest.TestCase):
         self.assertIn("scan-type: 'fs'", content)
         self.assertIn("exit-code: '1'", content)
         self.assertIn("format: 'sarif'", content)
+        self.assertIn("clean install -Dpublic -DskipTests", content)
+        self.assertLess(
+            content.index("clean install -Dpublic -DskipTests"),
+            content.index("aquasecurity/trivy-action"),
+        )
 
     def test_workflows_use_read_only_permissions_by_default(self):
         for workflow in ("build-test.yml", "security-scan.yml"):
