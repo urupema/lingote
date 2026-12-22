@@ -194,16 +194,16 @@
 
         <executions>
           <execution>
-            <id>install node and yarn</id>
+            <id>install node and corepack</id>
             <goals>
-              <goal>install-node-and-yarn</goal>
+              <goal>install-node-and-corepack</goal>
             </goals>
             <phase>generate-resources</phase>
           </execution>
           <execution>
             <id>yarn install</id>
             <goals>
-              <goal>yarn</goal>
+              <goal>corepack</goal>
             </goals>
             <phase>generate-resources</phase>
             <configuration>
@@ -213,7 +213,7 @@
           <execution>
             <id>yarn build</id>
             <goals>
-              <goal>yarn</goal>
+              <goal>corepack</goal>
             </goals>
             <phase>compile</phase>
             <configuration>
@@ -224,11 +224,11 @@
           <execution>
             <id>js-unit-test</id>
             <goals>
-              <goal>yarn</goal>
+              <goal>corepack</goal>
             </goals>
             <phase>test</phase>
             <configuration>
-              <arguments>test --reporters=jest-junit --reporters=default</arguments>
+              <arguments>yarn test --reporters=jest-junit --reporters=default</arguments>
               <skip>${npm.skipTests}</skip>
             </configuration>
           </execution>

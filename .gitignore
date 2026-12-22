@@ -17,6 +17,12 @@ target/
 # Other
 .DS_Store
 .clover
+node_modules/
+.yarn/cache/
+.yarn/install-state.gz
+.pnp.*
+__pycache__/
+groovy-classes/
 build.log
 atlassian-ide-plugin.xml
 dependency-reduced-pom.xml

@@ -67,12 +67,12 @@
 
     <karaf.version>4.3.9</karaf.version>
 
-    <!-- Define the node and yarn versions used by the frontend-maven-plugin -->
+    <!-- Define the Node and Corepack versions used by the frontend-maven-plugin -->
     <node.version>v18.17.1</node.version>
-    <yarn.version>v1.22.19</yarn.version>
-    <npm.install>install --immutable</npm.install>
+    <corepack.version>v0.31.0</corepack.version>
+    <npm.install>yarn install --immutable</npm.install>
     <npm.skipTests>false</npm.skipTests>
-    <npm.build>build-all</npm.build>
+    <npm.build>yarn build-all</npm.build>
 
     <!-- logging configuration used in logback config files to control test logging -->
     <test.log.level>INFO</test.log.level>
@@ -872,11 +872,11 @@
         <plugin>
           <groupId>com.github.eirslett</groupId>
           <artifactId>frontend-maven-plugin</artifactId>
-          <version>1.11.3</version>
+          <version>1.15.4</version>
 
           <configuration>
             <nodeVersion>${node.version}</nodeVersion>
-            <yarnVersion>${yarn.version}</yarnVersion>
+            <corepackVersion>${corepack.version}</corepackVersion>
             <workingDirectory>${project.basedir}</workingDirectory>
             <installDirectory>${project.build.directory}</installDirectory>
             <environmentVariables>
@@ -887,26 +887,26 @@
 
           <executions>
             <execution>
-              <id>install node and yarn</id>
+              <id>install node and corepack</id>
               <goals>
-                <goal>install-node-and-yarn</goal>
+                <goal>install-node-and-corepack</goal>
               </goals>
               <phase>generate-resources</phase>
             </execution>
             <execution>
               <id>yarn cache clean</id>
               <goals>
-                <goal>yarn</goal>
+                <goal>corepack</goal>
               </goals>
               <phase>generate-resources</phase>
               <configuration>
-                <arguments>cache clean</arguments>
+                <arguments>yarn cache clean</arguments>
               </configuration>
             </execution>
             <execution>
               <id>yarn install</id>
               <goals>
-                <goal>yarn</goal>
+                <goal>corepack</goal>
               </goals>
               <phase>generate-resources</phase>
               <configuration>
@@ -916,7 +916,7 @@
             <execution>
               <id>yarn run build</id>
               <goals>
-                <goal>yarn</goal>
+                <goal>corepack</goal>
               </goals>
               <phase>compile</phase>
               <configuration>
@@ -2119,8 +2119,8 @@
                         <artifactId>frontend-maven-plugin</artifactId>
                         <versionRange>[0.7,)</versionRange>
                         <goals>
-                          <goal>install-node-and-yarn</goal>
-                          <goal>yarn</goal>
+                          <goal>install-node-and-corepack</goal>
+                          <goal>corepack</goal>
                         </goals>
                       </pluginExecutionFilter>
                       <action>

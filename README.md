@@ -70,6 +70,10 @@ To run Nexus Repository, after building, unzip the assembly and start the server
 
 The `lingote-base-template` assembly is based on the upstream Nexus Repository OSS distribution.
 
+## Security and Kubernetes
+
+See [security status, vulnerability scanning, and Kubernetes availability limits](SEGURANCA-HA.md).
+
 ## License
 
 This project is licensed under the Eclipse Public License - v 1.0, you can read the full text [here](LICENSE.txt)
