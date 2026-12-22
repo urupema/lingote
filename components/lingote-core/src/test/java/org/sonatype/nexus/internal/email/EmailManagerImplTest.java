@@ -299,4 +299,53 @@ public class EmailManagerImplTest
         () -> emailManager.sendVerification(smtpConfig("127.0.0.1", 1), "a@example.com"));
     assertThat(e.getMessage(), not(containsString("configured SMTP server")));
   }
+
+  /**
+   * An operator with nexus:settings:update can save any host, verify, then restore the old settings.
+   * The verification result must not reveal what the remote endpoint answered (banner/port oracle).
+   */
+  @Test
+  public void testSendVerificationFailureDoesNotLeakRemoteResponse() throws Exception {
+    try (java.net.ServerSocket server = new java.net.ServerSocket(0, 1, java.net.InetAddress.getLoopbackAddress())) {
+      Thread t = new Thread(() -> {
+        try (java.net.Socket s = server.accept()) {
+          s.getOutputStream().write("HTTP/1.1 400 SECRET-INTERNAL-BANNER\r\n\r\n".getBytes("US-ASCII"));
+          s.getOutputStream().flush();
+          Thread.sleep(500);
+        }
+        catch (Exception ignore) {
+          // test peer
+        }
+      });
+      t.setDaemon(true);
+      t.start();
+      int port = server.getLocalPort();
+      storeSmtpConfig("127.0.0.1", port);
+
+      EmailException banner = assertThrows(EmailException.class,
+          () -> emailManager.sendVerification(smtpConfig("127.0.0.1", port), "a@example.com"));
+      assertSanitized(banner, port);
+
+      storeRefusedAndAssertSameMessage(banner.getMessage());
+    }
+  }
+
+  private void storeRefusedAndAssertSameMessage(final String expected) {
+    emailManager = new EmailManagerImpl(eventManager, emailConfigurationStore, trustStore, defaults,
+        capabilityRegistryProvider, secretsService);
+    storeSmtpConfig("127.0.0.1", 1);
+    EmailException refused = assertThrows(EmailException.class,
+        () -> emailManager.sendVerification(smtpConfig("127.0.0.1", 1), PASSWORD_PLACEHOLDER, "a@example.com"));
+    assertSanitized(refused, 1);
+    assertThat(refused.getMessage(), org.hamcrest.Matchers.is(expected));
+  }
+
+  private static void assertSanitized(final EmailException e, final int port) {
+    String all = e.getMessage() + " " + e.getCause();
+    assertThat(all, not(containsString("SECRET-INTERNAL-BANNER")));
+    assertThat(all, not(containsString("127.0.0.1")));
+    assertThat(all, not(containsString(":" + port)));
+    assertThat(all, not(containsString("refused")));
+    assertThat(e.getCause(), org.hamcrest.Matchers.notNullValue());
+  }
 }

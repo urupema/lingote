@@ -253,7 +253,7 @@ public class EmailManagerImpl
     else {
       mail = apply(configuration, mail, password);
     }
-    sendMail(mail);
+    sendVerificationMail(mail);
   }
 
   @Override
@@ -264,7 +264,7 @@ public class EmailManagerImpl
     checkConfiguredDestination(configuration);
     Email mail = createVerificationEmail(address);
     mail = apply(configuration, mail, getPassword(configuration));
-    sendMail(mail);
+    sendVerificationMail(mail);
   }
 
   /**
@@ -280,6 +280,25 @@ public class EmailManagerImpl
       log.warn("Rejected email verification to unconfigured destination {}:{}", host, candidate.getPort());
       throw new EmailException("Verification is only allowed against the configured SMTP server; save the settings first",
           new IllegalArgumentException("Unconfigured SMTP destination"));
+    }
+  }
+
+  static final String VERIFICATION_FAILED_MESSAGE =
+      "Verification email could not be sent; check the SMTP settings and the server log for details";
+
+  /**
+   * Sends a verification email without echoing transport details back to the caller.
+   * The underlying error (target host, port, protocol banner, TLS/auth response) is only logged, so
+   * the verification result cannot be used as an oracle for probing other network services, even by a
+   * caller able to temporarily save an arbitrary SMTP host (CVE-2026-17597 hardening).
+   */
+  private void sendVerificationMail(final Email mail) throws EmailException {
+    try {
+      sendMail(mail);
+    }
+    catch (EmailException | RuntimeException e) {
+      log.warn("Email verification failed", e);
+      throw new EmailException(VERIFICATION_FAILED_MESSAGE, new IllegalStateException(VERIFICATION_FAILED_MESSAGE));
     }
   }
 
