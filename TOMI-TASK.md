@@ -326,3 +326,35 @@ verified.
   has been applied or verified.
 - The public DNS name `registry.institutourupema.com.br` currently returns
   `NXDOMAIN`; the Forja health endpoint remains HTTP 200.
+
+
+## Handoff update — bundle runtime and CI
+
+### Observed failures and TDD
+
+- Claude Code investigation (read-only, tomi-coder-develop) traced the image
+  startup failure to the Maven bundle IDs `org.sonatype.nexus.lingote-siesta`
+  and `org.sonatype.nexus.lingote-repository-content`, while the base feature
+  and two component POMs still target the old fragment hosts.
+- `python3 tests/lingote_module_layout_test.py
+  LingoteModuleLayoutTest.test_osgi_fragment_hosts_match_renamed_bundle_ids`
+  is an intentional RED: it found seven stale Siesta fragment entries and two
+  stale repository-content entries.
+- CI logs confirm three `RepositoryPrivilegeApiResourceTest` methods fail with
+  `UnavailableSecurityManagerException`. This fixture does not bind a Shiro
+  Subject after the production permission check was added.
+- CI logs also confirm Trivy cannot resolve tag `0.77.0`; the action tag is
+  `v0.77.0`. An original workflow contract was added and demonstrated RED,
+  then the version and missing-SARIF upload guard were fixed. The focused
+  automation contract passes.
+- Full local Python suite: 25 tests pass and the new OSGi contract fails as
+  expected. `git diff --check` passes.
+
+### Current blockers
+
+The required corrections to `feature.xml`, two POMs and the Java security test
+are EPL-1.0-derived. The exact `REMOVE_LICENSE_BLOCK_EXPLICIT` authorization
+has been requested and is pending. AWS access for the requested cluster
+verification is expired; permission to start `aws login` for
+`ClusterApiTunnel` is also pending. No image has been published and no
+cluster/DNS changes have been applied.
