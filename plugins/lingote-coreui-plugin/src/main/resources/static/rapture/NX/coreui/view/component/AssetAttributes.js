@@ -59,8 +59,11 @@ Ext.define('NX.coreui.view.component.AssetAttributes', {
         flex: 1,
         dataIndex: 'label',
         renderer: function(value, metaData) {
-          metaData.tdAttr = 'data-qtip="' + value + '"';
-          return value;
+          // attribute keys are untrusted: encode for the cell, and twice for the tooltip because the
+          // browser decodes the attribute once and Ext QuickTips then renders its content as HTML
+          var encoded = Ext.String.htmlEncode(value);
+          metaData.tdAttr = 'data-qtip="' + Ext.String.htmlEncode(encoded) + '"';
+          return encoded;
         }
       },
       {
