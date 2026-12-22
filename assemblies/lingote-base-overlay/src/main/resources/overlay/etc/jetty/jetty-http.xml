@@ -36,4 +36,25 @@
     </Arg>
   </Call>
 
+  <!-- Lingote: Docker clients reach /v2/ at this port's root (see lingote-repository-docker DockerRootFilter). -->
+  <Call name="addConnector">
+    <Arg>
+      <New id="dockerConnector" class="org.eclipse.jetty.server.ServerConnector">
+        <Arg name="server"><Ref refid="Server"/></Arg>
+        <Arg name="factories">
+          <Array type="org.eclipse.jetty.server.ConnectionFactory">
+            <Item>
+              <New class="org.eclipse.jetty.server.HttpConnectionFactory">
+                <Arg name="config"><Ref refid="httpConfig"/></Arg>
+              </New>
+            </Item>
+          </Array>
+        </Arg>
+        <Set name="host"><Property name="application-host" /></Set>
+        <Set name="port"><Property name="lingote.docker.port" default="5000"/></Set>
+        <Set name="idleTimeout"><Property name="jetty.http.timeout" default="30000"/></Set>
+      </New>
+    </Arg>
+  </Call>
+
 </Configure>

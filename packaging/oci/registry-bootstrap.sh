@@ -7,18 +7,34 @@ if [ -z "${NEXUS_ADMIN_PASSWORD:-}" ]; then
 fi
 
 NEXUS_URL=${NEXUS_URL:-http://lingote.lingote.svc:8081}
+auth_check_url="$NEXUS_URL/service/rest/v1/repositories"
+NEXUS_INITIAL_ADMIN_PASSWORD=${NEXUS_INITIAL_ADMIN_PASSWORD:-$NEXUS_ADMIN_PASSWORD}
 umask 077
 netrc=$(mktemp)
-trap 'rm -f "$netrc"' EXIT HUP INT TERM
-printf 'default login admin password %s\n' "$NEXUS_ADMIN_PASSWORD" > "$netrc"
-unset NEXUS_ADMIN_PASSWORD
+password_file=$(mktemp)
+trap 'rm -f "$netrc" "$password_file"' EXIT HUP INT TERM
+set_password() {
+  printf 'default login admin password %s\n' "$1" > "$netrc"
+}
+set_password "$NEXUS_INITIAL_ADMIN_PASSWORD"
 
 request() {
   curl --netrc-file "$netrc" --fail --silent --show-error --max-time 10 "$@"
 }
 
 attempt=0
-until request "$NEXUS_URL/service/rest/v1/status" >/dev/null 2>&1; do
+current_password=
+while [ -z "$current_password" ]; do
+  if request "$auth_check_url" >/dev/null 2>&1; then
+    current_password=$NEXUS_INITIAL_ADMIN_PASSWORD
+    break
+  fi
+  set_password "$NEXUS_ADMIN_PASSWORD"
+  if request "$auth_check_url" >/dev/null 2>&1; then
+    current_password=$NEXUS_ADMIN_PASSWORD
+    break
+  fi
+  set_password "$NEXUS_INITIAL_ADMIN_PASSWORD"
   attempt=$((attempt + 1))
   if [ "$attempt" -ge 60 ]; then
     echo 'Lingote REST API did not become ready' >&2
@@ -27,10 +43,20 @@ until request "$NEXUS_URL/service/rest/v1/status" >/dev/null 2>&1; do
   sleep 5
 done
 
-request --request PUT \
-  --header 'Content-Type: application/json' \
-  --data '["NexusAuthenticatingRealm","NexusAuthorizingRealm","DockerToken"]' \
-  "$NEXUS_URL/service/rest/v1/security/realms/active" >/dev/null
+# Nexus generates the first admin password in its data directory. On first
+# boot, move the account to the SOPS-managed password so Forja keeps a stable
+# credential. On later boots the generated file is stale, so fall back to the
+# managed password before doing any registry setup.
+if [ "$current_password" != "$NEXUS_ADMIN_PASSWORD" ]; then
+  printf '%s' "$NEXUS_ADMIN_PASSWORD" > "$password_file"
+  set_password "$current_password"
+  request --request PUT --header 'Content-Type: text/plain' \
+    --data-binary "@$password_file" \
+    "$NEXUS_URL/service/rest/v1/security/users/admin/change-password" >/dev/null
+fi
+set_password "$NEXUS_ADMIN_PASSWORD"
+unset NEXUS_INITIAL_ADMIN_PASSWORD
+unset NEXUS_ADMIN_PASSWORD
 
 repository_url="$NEXUS_URL/service/rest/v1/repositories/docker/hosted/lingote"
 status=$(curl --netrc-file "$netrc" --silent --show-error --max-time 10 \
@@ -51,7 +77,7 @@ if [ "$status" = 404 ]; then
   },
   "docker": {
     "v1Enabled": false,
-    "forceBasicAuth": false,
+    "forceBasicAuth": true,
     "httpPort": 5000
   }
 }
@@ -71,7 +97,7 @@ elif [ "$status" = 200 ]; then
   },
   "docker": {
     "v1Enabled": false,
-    "forceBasicAuth": false,
+    "forceBasicAuth": true,
     "httpPort": 5000
   }
 }

@@ -71,12 +71,15 @@ class ContainerImageContractTest(unittest.TestCase):
         self.assertIn("registry-bootstrap.sh", dockerfile)
         self.assertIn("cp packaging/oci/registry-bootstrap.sh image-context/", workflow)
 
-    def test_registry_bootstrap_creates_the_hosted_repository_and_token_realm(self):
+    def test_registry_bootstrap_creates_the_hosted_repository_with_basic_auth(self):
         self.assertTrue(BOOTSTRAP.is_file(), "registry bootstrap script is missing")
         script = BOOTSTRAP.read_text()
-        self.assertIn("/service/rest/v1/status", script)
+        self.assertIn("/service/rest/v1/repositories", script)
         self.assertIn("/service/rest/v1/repositories/docker/hosted/lingote", script)
-        self.assertIn("DockerToken", script)
+        # Lingote's registry authenticates Docker clients with Basic over the
+        # Nexus realms; there is no DockerToken realm to activate.
+        self.assertNotIn("DockerToken", script)
+        self.assertIn('"forceBasicAuth": true', script)
         self.assertIn('"httpPort": 5000', script)
 
     def test_registry_bootstrap_creates_missing_repository_after_nexus_is_ready(self):
@@ -104,11 +107,10 @@ class ContainerImageContractTest(unittest.TestCase):
             self.assertEqual(0, result.returncode, result.stderr)
             self.assertNotIn(env["NEXUS_ADMIN_PASSWORD"], result.stdout + result.stderr)
             calls = call_log.read_text()
-            self.assertIn("/service/rest/v1/status", calls)
+            self.assertIn("/service/rest/v1/repositories", calls)
             self.assertIn("--request POST", calls)
             self.assertIn("/service/rest/v1/repositories/docker/hosted", calls)
-            self.assertIn("--request PUT", calls)
-            self.assertIn("/service/rest/v1/security/realms/active", calls)
+            self.assertNotIn("/service/rest/v1/security/realms/active", calls)
 
     def test_registry_bootstrap_requires_password_without_echoing_it(self):
         self.assertTrue(BOOTSTRAP.is_file(), "registry bootstrap script is missing")
@@ -117,6 +119,33 @@ class ContainerImageContractTest(unittest.TestCase):
         result = subprocess.run([str(BOOTSTRAP)], env=env, capture_output=True, text=True, check=False)
         self.assertNotEqual(0, result.returncode)
         self.assertNotIn("NEXUS_ADMIN_PASSWORD", result.stdout + result.stderr)
+
+    def test_registry_bootstrap_replaces_generated_admin_password_with_managed_password(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            tool_dir = Path(temporary) / "bin"
+            tool_dir.mkdir()
+            call_log = Path(temporary) / "curl.log"
+            curl = tool_dir / "curl"
+            curl.write_text(
+                "#!/bin/sh\n"
+                "printf '%s\\n' \"$*\" >> \"$CURL_LOG\"\n"
+                "case \"$*\" in\n"
+                "  *'/repositories/docker/hosted/lingote'*) printf 404 ;;\n"
+                "esac\n"
+            )
+            curl.chmod(0o755)
+            env = os.environ | {
+                "PATH": f"{tool_dir}:{os.environ['PATH']}",
+                "CURL_LOG": str(call_log),
+                "NEXUS_INITIAL_ADMIN_PASSWORD": "generated-password",
+                "NEXUS_ADMIN_PASSWORD": "managed-password",
+            }
+            result = subprocess.run([str(BOOTSTRAP)], env=env, capture_output=True, text=True, check=False)
+
+            self.assertEqual(0, result.returncode, result.stderr)
+            self.assertNotIn("managed-password", result.stdout + result.stderr + call_log.read_text())
+            self.assertIn("/security/users/admin/change-password", call_log.read_text())
+            self.assertNotIn("generated-password", call_log.read_text())
 
     def test_registry_bootstrap_updates_an_existing_repository(self):
         self.assertTrue(BOOTSTRAP.is_file(), "registry bootstrap script is missing")
@@ -167,7 +196,9 @@ class ContainerImageContractTest(unittest.TestCase):
         content = WORKFLOW.read_text()
         self.assertRegex(content, r"(?ms)^  push:\n    branches: \[main\]")
         self.assertIn("github.event_name == 'push'", content)
-        self.assertIn("format('main-{0}', github.sha)", content)
+        self.assertIn("format('main-{0}-{1}', github.run_number, github.sha)", content)
+        self.assertIn("LINGOTE_REGISTRY=127.0.0.1:15000", content)
+        self.assertIn("tests/docker_registry_runtime_test.py", content)
         self.assertIn("refs/heads/main", content)
 
     def test_workflow_checks_the_registry_api_before_saving_the_image(self):

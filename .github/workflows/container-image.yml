@@ -2,7 +2,7 @@ name: Container image
 
 # Builds and smoke-checks the packaging-only OCI image from the assembled
 # distribution ZIP on release and every push to main. Main commits are published
-# to ECR under immutable main-<commit SHA> tags.
+# under immutable, monotonically sortable main-<run number>-<commit SHA> tags.
 
 on:
   push:
@@ -56,14 +56,14 @@ jobs:
 
       - name: Build image
         env:
-          TAG: ${{ github.event_name == 'push' && format('main-{0}', github.sha) || (github.event_name == 'release' && github.event.release.tag_name) || inputs.image_tag }}
+          TAG: ${{ github.event_name == 'push' && format('main-{0}-{1}', github.run_number, github.sha) || (github.event_name == 'release' && github.event.release.tag_name) || inputs.image_tag }}
         run: |
           if [[ ! "$TAG" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$ ]]; then
             echo 'invalid ECR tag' >&2
             exit 1
           fi
           docker build --file packaging/oci/Dockerfile --tag "lingote-nexus-oss:${TAG}" image-context
-          docker run -d --name lingote-smoke -p 18081:8081 "lingote-nexus-oss:${TAG}"
+          docker run -d --name lingote-smoke -p 18081:8081 -p 15000:5000 "lingote-nexus-oss:${TAG}"
           trap 'docker rm -f lingote-smoke >/dev/null 2>&1 || true' EXIT
           ready=false
           for attempt in $(seq 1 48); do
@@ -84,6 +84,11 @@ jobs:
             exit 1
           fi
           docker exec lingote-smoke test "$(docker exec lingote-smoke id -u)" = 200
+          admin_password=$(docker exec lingote-smoke cat /lingote-data/admin.password)
+          LINGOTE_RUNTIME_URL=http://127.0.0.1:18081 \
+          LINGOTE_REGISTRY=127.0.0.1:15000 \
+          NEXUS_ADMIN_PASSWORD="$admin_password" \
+            python3 tests/docker_registry_runtime_test.py
           docker save "lingote-nexus-oss:${TAG}" | gzip > lingote-nexus-oss-image.tar.gz
 
       - name: Configure AWS credentials
@@ -100,7 +105,7 @@ jobs:
       - name: Publish verified release image
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         env:
-          TAG: ${{ github.event_name == 'push' && format('main-{0}', github.sha) || inputs.image_tag }}
+          TAG: ${{ github.event_name == 'push' && format('main-{0}-{1}', github.run_number, github.sha) || inputs.image_tag }}
         run: |
           image="601624395540.dkr.ecr.sa-east-1.amazonaws.com/lingote:${TAG}"
           docker tag "lingote-nexus-oss:${TAG}" "$image"

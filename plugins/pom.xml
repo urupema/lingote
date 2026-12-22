@@ -37,6 +37,7 @@
     <module>lingote-repository-maven</module>
     <module>lingote-repository-apt</module>
     <module>lingote-repository-raw</module>
+    <module>lingote-repository-docker</module>
     <module>lingote-script-plugin</module>
     <module>lingote-ssl-plugin</module>
     <module>lingote-task-log-cleanup</module>
@@ -163,6 +164,22 @@
         <type>xml</type>
       </dependency>
 
+
+      <!-- repository-docker -->
+
+      <dependency>
+        <groupId>org.sonatype.nexus.plugins</groupId>
+        <artifactId>lingote-repository-docker</artifactId>
+        <version>3.76.1-01</version>
+      </dependency>
+
+      <dependency>
+        <groupId>org.sonatype.nexus.plugins</groupId>
+        <artifactId>lingote-repository-docker</artifactId>
+        <version>3.76.1-01</version>
+        <classifier>features</classifier>
+        <type>xml</type>
+      </dependency>
 
       <!-- repository-raw -->
 
