@@ -608,3 +608,23 @@ The first CI run for the remediation commit exposed a clean-build error in
 `TikaCoreProperties`. Both uses now reference the new constant; a clean focused
 Maven reactor completed successfully with 13 tests. The correction is committed
 and pushed; the full CI build and Trivy workflow are being rerun.
+
+## Frontend Trivy remediation update (2026-12-22)
+
+- Reproduced 36 findings in `yarn.lock` with Trivy 0.77.0 before remediation,
+  including a critical webpack finding and high findings in acorn, nanoid,
+  parse5, postcss, serialize-javascript, SVGO and ws.
+- Added Yarn resolutions at fixed releases for acorn, ajv, colord, css-what,
+  moment, nanoid, parse5, postcss, postcss-selector-parser,
+  serialize-javascript, source-map-js, SVGO, terser, webpack and ws. Two Ajv
+  descriptors initially remained; after adding the missing range selectors,
+  the full Trivy command with `--exit-code 1` returned 0.
+- Did not change scanner severity, scanner types, `ignore-unfixed`, or add
+  ignores. This cleans the dependency findings from the local scan; product
+  code advisories and image/rollout checks remain distinct.
+- `./mvnw --batch-mode --no-transfer-progress clean install -Dpublic`: BUILD
+  SUCCESS, 118-module reactor. The first attempt failed only because one test
+  invokes `mvn` and the host had only the wrapper; rerunning with the wrapper's
+  Maven `bin` on PATH passed.
+- `python3 -m unittest discover -s tests -p '*_test.py'`: 42 passed, 2 skipped.
+- GitHub Trivy and build checks after pushing the lockfile update are pending.
