@@ -186,12 +186,18 @@ public class ScriptResource
   @ApiOperation("Run stored script by name")
   @ApiResponses({
       @ApiResponse(code = 404, message = "No script with the specified name"),
+      @ApiResponse(code = 410, message = "Script execution is disabled"),
       @ApiResponse(code = 500, message = "Script execution failed with exception")
   })
   public ScriptResultXO run(@PathParam("name") final String name, final String args) {
     securityHelper.ensurePermitted(scriptPermission(name, RUN_ACTION));
     log.debug("Running Script named: {}", name); // NOSONAR
     Script script = findOr404(name);
+    if (!scriptManager.isEnabled()) {
+      log.debug("Refusing to run script {}, scripting is disabled", name);
+      throw new WebApplicationException(Response.status(Response.Status.GONE)
+          .entity(new ScriptResultXO(name, "Script execution is disabled")).build());
+    }
 
     // execute, capturing any possible errors
     Object result;

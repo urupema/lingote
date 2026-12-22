@@ -25,6 +25,7 @@ import com.google.common.collect.ImmutableMap;
 import org.slf4j.LoggerFactory;
 
 import static com.google.common.base.Preconditions.checkNotNull;
+import static com.google.common.base.Preconditions.checkState;
 
 /**
  * Task to execute a script.
@@ -46,11 +47,17 @@ public class ScriptTask
 
   private final ScriptService scripts;
 
+  private final boolean allowExecution;
+
   private String source;
 
   @Inject
-  public ScriptTask(final ScriptService scripts) {
+  public ScriptTask(
+      final ScriptService scripts,
+      @Named("${nexus.scripts.allowCreation:-false}") final boolean allowExecution)
+  {
     this.scripts = checkNotNull(scripts);
+    this.allowExecution = allowExecution;
   }
 
   @Override
@@ -66,6 +73,7 @@ public class ScriptTask
 
   @Override
   protected Object execute() throws Exception {
+    checkState(allowExecution, "Script execution is disabled (nexus.scripts.allowCreation=false)");
     log.debug("Executing script");
 
     ImmutableMap<String, Object> customBindings = ImmutableMap.<String, Object>builder()

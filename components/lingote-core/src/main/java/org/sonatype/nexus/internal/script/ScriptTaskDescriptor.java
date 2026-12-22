@@ -94,8 +94,8 @@ public class ScriptTaskDescriptor
   }
 
   /**
-   * If the allowCreation flag is false we don't want this task exposed to user, but still want
-   * existing scripts runnable
+   * If the allowCreation flag is false the task is hidden from users; {@link ScriptTask} also
+   * refuses to execute so existing script tasks cannot run while scripting is disabled
    */
   private static boolean isExposed(boolean allowCreation){
     return allowCreation;
