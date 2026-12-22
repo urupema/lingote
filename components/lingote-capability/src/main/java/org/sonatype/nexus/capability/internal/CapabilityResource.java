@@ -31,11 +31,14 @@ import javax.ws.rs.PathParam;
 import javax.ws.rs.Produces;
 
 import org.sonatype.nexus.capability.Capability;
+import org.sonatype.nexus.capability.CapabilityDescriptor;
 import org.sonatype.nexus.capability.CapabilityIdentity;
 import org.sonatype.nexus.capability.CapabilityReference;
 import org.sonatype.nexus.capability.CapabilityRegistry;
+import org.sonatype.nexus.capability.CapabilitySecrets;
 import org.sonatype.nexus.common.app.FeatureFlag;
 import org.sonatype.nexus.rest.Resource;
+import org.sonatype.nexus.rest.ValidationErrorsException;
 
 import com.google.common.collect.ImmutableSet;
 import org.apache.shiro.SecurityUtils;
@@ -116,16 +119,17 @@ public class CapabilityResource implements Resource
   @Path("{capabilityId}")
   @RequiresPermissions("nexus:capabilities:update")
   public void update(@PathParam("capabilityId") final String capabilityId, final CapabilityDTO capabilityDto) {
+    if (capabilityDto.getId() != null && !capabilityId.equals(capabilityDto.getId())) {
+      throw new ValidationErrorsException("id", "Capability id in body does not match path");
+    }
     CapabilityReference reference = registry.get(CapabilityIdentity.capabilityIdentity(capabilityId));
     checkSensitiveType(reference);
-    if (!capabilityId.equals(capabilityDto.getId())) {
-      checkSensitiveType(registry.get(capabilityIdentity(capabilityDto.getId())));
-    }
     registry.update(
-        capabilityIdentity(capabilityDto.getId()),
+        capabilityIdentity(capabilityId),
         capabilityDto.isEnabled(),
         capabilityDto.getNotes(),
-        unfilterProperties(capabilityDto.getProperties(), reference.context().properties())
+        CapabilitySecrets.restore(capabilityDto.getProperties(), reference.context().properties(),
+            PASSWORD_PLACEHOLDER::equals, reference.capability(), reference.context().descriptor())
     );
   }
 
@@ -148,23 +152,12 @@ public class CapabilityResource implements Resource
     }
   }
 
-  private static Map<String, String> unfilterProperties(
-      final Map<String, String> properties,
-      final Map<String, String> referenceProperties)
-  {
+  static Map<String, String> filterProperties(final Map<String, String> properties, final CapabilityReference reference) {
+    Capability capability = reference.capability();
+    CapabilityDescriptor descriptor = reference.context().descriptor();
     return properties.entrySet().stream()
         .collect(Collectors.toMap(Entry::getKey, entry -> {
-          if (PASSWORD_PLACEHOLDER.equals(entry.getValue())) {
-            return referenceProperties.get(entry.getKey());
-          }
-          return entry.getValue();
-        }));
-  }
-
-  static Map<String, String> filterProperties(final Map<String, String> properties, final Capability capability) {
-    return properties.entrySet().stream()
-        .collect(Collectors.toMap(Entry::getKey, entry -> {
-          if (capability.isPasswordProperty(entry.getKey())) {
+          if (CapabilitySecrets.isSecret(entry.getKey(), capability, descriptor)) {
             if ("PKI".equals(properties.get("authenticationType"))) {
               return "";
             }

@@ -33,6 +33,7 @@ import org.sonatype.nexus.capability.CapabilityDescriptorRegistry;
 import org.sonatype.nexus.capability.CapabilityReference;
 import org.sonatype.nexus.capability.CapabilityReferenceFilterBuilder.CapabilityReferenceFilter;
 import org.sonatype.nexus.capability.CapabilityRegistry;
+import org.sonatype.nexus.capability.CapabilitySecrets;
 import org.sonatype.nexus.capability.Tag;
 import org.sonatype.nexus.capability.Taggable;
 import org.sonatype.nexus.coreui.FormFieldXO;
@@ -162,7 +163,8 @@ public class CapabilityComponent
     checkSensitiveType(capabilityReference);
     return asCapability(capabilityRegistry.update(capabilityIdentity(capabilityXO.getId()), capabilityXO.getEnabled(),
         capabilityXO.getNotes(),
-        unfilterProperties(capabilityXO.getProperties(), capabilityReference.context().properties())));
+        CapabilitySecrets.restore(capabilityXO.getProperties(), capabilityReference.context().properties(),
+            PasswordPlaceholder::is, capabilityReference.capability(), capabilityReference.context().descriptor())));
   }
 
   /**
@@ -264,7 +266,7 @@ public class CapabilityComponent
     capabilityXO.setError(reference.context().hasFailure());
     capabilityXO.setState("disabled");
     capabilityXO.setStateDescription(reference.context().stateDescription());
-    capabilityXO.setProperties(filterProperties(reference.context().properties(), capability));
+    capabilityXO.setProperties(filterProperties(reference.context().properties(), capability, descriptor));
     capabilityXO.setDisableWarningMessage(descriptor.getDisableWarningMessage());
     capabilityXO.setDeleteWarningMessage(descriptor.getDeleteWarningMessage());
 
@@ -312,29 +314,19 @@ public class CapabilityComponent
     return capabilityTypeXO;
   }
 
-  private Map<String, String> filterProperties(final Map<String, String> properties, final Capability capability) {
-    return properties.entrySet().stream()
-        .filter(this::nonNullKeyAndValue)
-        .map(entry -> {
-          if (capability.isPasswordProperty(entry.getKey())) {
-            if ("PKI".equals(properties.get("authenticationType"))) {
-              return new SimpleEntry<>(entry.getKey(), "");
-            }
-            return new SimpleEntry<>(entry.getKey(), PasswordPlaceholder.get());
-          }
-          return entry;
-        }).collect(toMap(Entry::getKey, Entry::getValue));
-  }
-
-  private Map<String, String> unfilterProperties(
+  private Map<String, String> filterProperties(
       final Map<String, String> properties,
-      final Map<String, String> referenceProperties)
+      final Capability capability,
+      final CapabilityDescriptor descriptor)
   {
     return properties.entrySet().stream()
         .filter(this::nonNullKeyAndValue)
         .map(entry -> {
-          if (PasswordPlaceholder.is(entry.getValue())) {
-            return new SimpleEntry<>(entry.getKey(), referenceProperties.get(entry.getKey()));
+          if (CapabilitySecrets.isSecret(entry.getKey(), capability, descriptor)) {
+            if ("PKI".equals(properties.get("authenticationType"))) {
+              return new SimpleEntry<>(entry.getKey(), "");
+            }
+            return new SimpleEntry<>(entry.getKey(), PasswordPlaceholder.get());
           }
           return entry;
         }).collect(toMap(Entry::getKey, Entry::getValue));

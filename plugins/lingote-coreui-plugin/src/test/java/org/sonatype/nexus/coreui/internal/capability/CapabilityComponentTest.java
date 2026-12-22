@@ -24,9 +24,12 @@ import org.sonatype.nexus.capability.CapabilityIdentity;
 import org.sonatype.nexus.capability.CapabilityReference;
 import org.sonatype.nexus.capability.CapabilityRegistry;
 import org.sonatype.nexus.capability.CapabilityType;
+import org.sonatype.nexus.formfields.FormField;
+import org.sonatype.nexus.formfields.PasswordFormField;
 import org.sonatype.nexus.rapture.PasswordPlaceholder;
 
 import com.google.common.base.Predicate;
+import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import org.junit.Before;
 import org.junit.Test;
@@ -127,5 +130,40 @@ public class CapabilityComponentTest
     verify(capabilityRegistry).update(any(), anyBoolean(), any(), mapArgumentCaptor.capture());
     assertThat(mapArgumentCaptor.getValue().get("username"), is("username"));
     assertThat(mapArgumentCaptor.getValue().get("password"), is("its a secret to everybody"));
+  }
+
+  @Test
+  public void testReadNeverDisclosesWebhookSecretDeclaredAsPasswordField() {
+    when(capabilityContext.properties()).thenReturn(ImmutableMap.of("url", "https://hook", "secret", "s3cr3t"));
+    when(capabilityDescriptor.formFields()).thenReturn(ImmutableList.<FormField>of(new PasswordFormField("secret")));
+
+    Map<String, String> properties = underTest.read().get(0).getProperties();
+
+    assertThat(properties.get("url"), is("https://hook"));
+    assertThat(properties.get("secret"), is(PasswordPlaceholder.get()));
+  }
+
+  @Test
+  public void testUpdateWithMaskedOrOmittedWebhookSecretRetainsStoredSecret() {
+    when(capabilityContext.properties()).thenReturn(ImmutableMap.of("url", "https://hook", "secret", "s3cr3t"));
+    when(capabilityDescriptor.formFields()).thenReturn(ImmutableList.<FormField>of(new PasswordFormField("secret")));
+
+    CapabilityXO masked = new CapabilityXO();
+    masked.setId("mycap");
+    masked.setEnabled(true);
+    masked.setProperties(ImmutableMap.of("url", "https://new", "secret", PasswordPlaceholder.get()));
+    underTest.update(masked);
+
+    CapabilityXO omitted = new CapabilityXO();
+    omitted.setId("mycap");
+    omitted.setEnabled(true);
+    omitted.setProperties(ImmutableMap.of("url", "https://new"));
+    underTest.update(omitted);
+
+    verify(capabilityRegistry, times(2)).update(any(), anyBoolean(), any(), mapArgumentCaptor.capture());
+    for (Map<String, String> saved : mapArgumentCaptor.getAllValues()) {
+      assertThat(saved.get("url"), is("https://new"));
+      assertThat(saved.get("secret"), is("s3cr3t"));
+    }
   }
 }

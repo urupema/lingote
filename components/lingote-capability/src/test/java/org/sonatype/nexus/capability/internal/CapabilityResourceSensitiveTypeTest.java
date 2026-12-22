@@ -18,6 +18,7 @@ import org.sonatype.goodies.testsupport.TestSupport;
 import org.sonatype.nexus.capability.CapabilityContext;
 import org.sonatype.nexus.capability.CapabilityReference;
 import org.sonatype.nexus.capability.CapabilityRegistry;
+import org.sonatype.nexus.rest.ValidationErrorsException;
 
 import org.apache.shiro.authz.AuthorizationException;
 import org.apache.shiro.subject.Subject;
@@ -118,7 +119,7 @@ public class CapabilityResourceSensitiveTypeTest
     }
   }
 
-  @Test(expected = AuthorizationException.class)
+  @Test(expected = ValidationErrorsException.class)
   public void updateViaMismatchedPathIdCannotTargetDefaultRole() {
     try {
       underTest.update("ok", dto("dr", "webhook.global", true));

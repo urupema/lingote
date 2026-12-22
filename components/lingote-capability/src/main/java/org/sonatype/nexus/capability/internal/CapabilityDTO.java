@@ -43,7 +43,7 @@ public class CapabilityDTO
     type = context.type().toString();
     enabled = context.isEnabled();
     notes = context.notes();
-    properties = CapabilityResource.filterProperties(context.properties(), reference.capability());
+    properties = CapabilityResource.filterProperties(context.properties(), reference);
   }
 
   public String getId() {
