@@ -41,6 +41,9 @@ public abstract class PrivilegeApiResourceSupport
 
   public static final String PRIV_UNIQUE = "\"Privilege '%s' already exists, use a unique name.\"";
 
+  public static final String PRIV_TYPE_MISMATCH =
+      "\"Privilege '%s' is of type '%s' and cannot be updated as type '%s'.\"";
+
   public static final String PRIV_CONFLICT = "\"The privilege name '%s' does not match the name used in the path '%s'.\"";
 
   private final SecuritySystem securitySystem;
@@ -81,6 +84,10 @@ public abstract class PrivilegeApiResourceSupport
 
       AuthorizationManager authorizationManager = getDefaultAuthorizationManager();
       Privilege privilege = authorizationManager.getPrivilegeByName(privilegeName);
+      if (!type.equals(privilege.getType())) {
+        throw new WebApplicationMessageException(Status.BAD_REQUEST,
+            String.format(PRIV_TYPE_MISMATCH, privilegeName, privilege.getType(), type), MediaType.APPLICATION_JSON);
+      }
       Privilege newPrivilege = apiPrivilege.asPrivilege();
       privilege.setDescription(newPrivilege.getDescription());
       privilege.setProperties(newPrivilege.getProperties());

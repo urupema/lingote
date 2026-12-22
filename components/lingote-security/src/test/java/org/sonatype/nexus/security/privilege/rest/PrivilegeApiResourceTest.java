@@ -47,6 +47,7 @@ import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.junit.Assert.fail;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.sonatype.nexus.security.privilege.rest.ApiPrivilegeApplication.DOMAIN_KEY;
@@ -296,6 +297,27 @@ public class PrivilegeApiResourceTest
     ArgumentCaptor<Privilege> argument = ArgumentCaptor.forClass(Privilege.class);
     verify(authorizationManager).updatePrivilegeByName(argument.capture());
     assertPrivilege(argument.getValue(), "priv", "newdescription", PATTERN_KEY, "a:new:pattern");
+  }
+
+  @Test
+  public void testUpdatePrivilege_typeMismatchRejected() {
+    Privilege priv = createPrivilege("application", "priv", "privdesc", false, DOMAIN_KEY, "testDomain", ACTIONS_KEY,
+        "read");
+    when(authorizationManager.getPrivilegeByName("priv")).thenReturn(priv);
+
+    ApiPrivilegeWildcardRequest apiPrivilege = new ApiPrivilegeWildcardRequest("priv", "newdescription", "nexus:*");
+
+    try {
+      underTest.updatePrivilege("priv", apiPrivilege);
+      fail("Should have rejected update of an application privilege through the wildcard endpoint.");
+    }
+    catch (WebApplicationMessageException e) {
+      assertThat(e.getResponse().getStatus(), is(400));
+      assertThat(e.getResponse().getMediaType(), is(MediaType.APPLICATION_JSON_TYPE));
+    }
+
+    verify(authorizationManager, never()).updatePrivilegeByName(any());
+    assertPrivilege(priv, "priv", "privdesc", DOMAIN_KEY, "testDomain", ACTIONS_KEY, "read");
   }
 
   @Test
