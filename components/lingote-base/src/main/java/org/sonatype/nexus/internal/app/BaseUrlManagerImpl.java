@@ -107,7 +107,14 @@ public class BaseUrlManagerImpl
       StringBuffer url = request.getRequestURL();
       String uri = request.getRequestURI();
       String ctx = request.getContextPath();
-      return url.substring(0, url.length() - uri.length() + ctx.length());
+      String detected = url.substring(0, url.length() - uri.length() + ctx.length());
+      // Host/X-Forwarded-Host are client-controlled; when a base-url is configured, only trust
+      // request-derived URLs whose host:port matches it, so cached responses cannot be poisoned
+      if (!Strings.isNullOrEmpty(this.url) && !sameAuthority(this.url, detected)) {
+        log.debug("Ignoring untrusted request host for base-url: {}", detected);
+        return this.url;
+      }
+      return detected;
     }
 
     // no request in context, non-forced base-url
@@ -145,6 +152,24 @@ public class BaseUrlManagerImpl
 
     // unable to determine base-url
     return "";
+  }
+
+  private static boolean sameAuthority(final String trusted, final String candidate) {
+    try {
+      java.net.URI a = java.net.URI.create(trusted);
+      java.net.URI b = java.net.URI.create(candidate);
+      return a.getHost() != null && a.getHost().equalsIgnoreCase(b.getHost()) && port(a) == port(b);
+    }
+    catch (IllegalArgumentException e) {
+      return false;
+    }
+  }
+
+  private static int port(final java.net.URI uri) {
+    if (uri.getPort() != -1) {
+      return uri.getPort();
+    }
+    return "https".equalsIgnoreCase(uri.getScheme()) ? 443 : 80;
   }
 
   private static String createRelativePath(final int length) {

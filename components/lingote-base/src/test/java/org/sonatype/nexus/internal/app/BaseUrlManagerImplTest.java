@@ -149,4 +149,32 @@ public class BaseUrlManagerImplTest
 
     assertThat(underTest.detectRelativePath(), equalTo(expectedPath));
   }
+
+  @Test
+  public void untrustedHostHeaderDoesNotOverrideConfiguredBaseUrl() {
+    underTest.setUrl("https://nexus.example.com/nexus");
+    stubRequest("http://attacker.invalid/nexus", "/nexus");
+    assertThat(underTest.detectUrl(), equalTo("https://nexus.example.com/nexus"));
+  }
+
+  @Test
+  public void matchingHostUsesRequestDerivedUrl() {
+    underTest.setUrl("https://nexus.example.com/nexus");
+    stubRequest("http://NEXUS.example.com:443/nexus", "/nexus");
+    assertThat(underTest.detectUrl(), equalTo("http://NEXUS.example.com:443/nexus"));
+  }
+
+  @Test
+  public void differentPortIsUntrusted() {
+    underTest.setUrl("https://nexus.example.com");
+    stubRequest("https://nexus.example.com:8443", "");
+    assertThat(underTest.detectUrl(), equalTo("https://nexus.example.com"));
+  }
+
+  void stubRequest(String base, String context) {
+    when(requestProvider.get()).thenReturn(request);
+    when(request.getRequestURL()).thenReturn(new StringBuffer(base + ENCODED_NUGET_QUERY));
+    when(request.getContextPath()).thenReturn(context);
+    when(request.getRequestURI()).thenReturn(context + ENCODED_NUGET_QUERY);
+  }
 }
