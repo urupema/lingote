@@ -577,7 +577,7 @@ public class DefaultSecuritySystem
     }
 
     // Post event containing the userId for which the password has been changed
-    eventManager.post(new UserPasswordChanged(userId, clearCache));
+    eventManager.post(new UserPasswordChanged(userId, user.getSource(), clearCache));
   }
 
   public void requirePermissionToChangeUserPassword(final String userId) {

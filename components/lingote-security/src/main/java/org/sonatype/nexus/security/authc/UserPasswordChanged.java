@@ -21,6 +21,8 @@ public class UserPasswordChanged
 {
   private final String userId;
 
+  private final String source;
+
   private final boolean clearCache;
 
   public UserPasswordChanged(final String userId) {
@@ -28,12 +30,27 @@ public class UserPasswordChanged
   }
 
   public UserPasswordChanged(final String userId, final boolean clearCache) {
+    this(userId, null, clearCache);
+  }
+
+  /**
+   * @param source UserManager source owning the user, or {@code null} when unknown
+   */
+  public UserPasswordChanged(final String userId, final String source, final boolean clearCache) {
     this.userId = userId;
+    this.source = source;
     this.clearCache = clearCache;
   }
 
   public String getUserId() {
     return userId;
+  }
+
+  /**
+   * @return UserManager source owning the user, or {@code null} when unknown
+   */
+  public String getSource() {
+    return source;
   }
 
   public boolean isClearCache() {
