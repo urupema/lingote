@@ -260,7 +260,8 @@ public class RepositoryUiServiceTest
   @Test(expected = AuthorizationException.class)
   public void createRejectsGroupWithUnreadableMember() throws Exception {
     when(repositoryXO.getName()).thenReturn("group");
-    when(repositoryXO.getFormat()).thenReturn("format");
+    when(repositoryXO.getFormat()).thenReturn("maven2");
+    when(repositoryXO.getRecipe()).thenReturn("testRecipe");
     when(repositoryXO.getAttributes()).thenReturn(new HashMap<>());
     when(repositoryManager.newConfiguration()).thenReturn(configuration);
     org.mockito.Mockito.doThrow(new AuthorizationException()).when(repositoryPermissionChecker)
@@ -273,6 +274,43 @@ public class RepositoryUiServiceTest
           .ensureUserCanReadOrBrowseAddedGroupMembers(org.mockito.ArgumentMatchers.isNull(), any(), any());
       verify(repositoryManager, org.mockito.Mockito.never()).create(any());
     }
+  }
+
+  @Test(expected = AuthorizationException.class)
+  public void createAuthorizesFormatOfRequestedRecipeNotClientSuppliedFormat() throws Exception {
+    // user may add raw repositories only; request claims format raw but asks for a maven2 recipe
+    when(repositoryXO.getName()).thenReturn("sneaky");
+    when(repositoryXO.getFormat()).thenReturn("raw");
+    when(repositoryXO.getRecipe()).thenReturn("testRecipe");
+    when(repositoryXO.getAttributes()).thenReturn(new HashMap<>());
+    when(repositoryManager.newConfiguration()).thenReturn(configuration);
+    org.mockito.Mockito.doThrow(new AuthorizationException()).when(securityHelper).ensurePermitted(
+        org.mockito.ArgumentMatchers.<org.apache.shiro.authz.Permission>argThat(
+            p -> !new org.sonatype.nexus.repository.security.RepositoryAdminPermission("raw", "sneaky",
+                Collections.singletonList(org.sonatype.nexus.security.BreadActions.ADD)).equals(p)));
+    try {
+      underTest.create(repositoryXO);
+    }
+    finally {
+      verify(repositoryManager, org.mockito.Mockito.never()).create(any());
+    }
+  }
+
+  @Test
+  public void createRejectsUnknownRecipeBeforeMutation() throws Exception {
+    when(repositoryXO.getName()).thenReturn("repo");
+    when(repositoryXO.getFormat()).thenReturn("maven2");
+    when(repositoryXO.getRecipe()).thenReturn("no-such-recipe");
+    when(repositoryXO.getAttributes()).thenReturn(new HashMap<>());
+    when(repositoryManager.newConfiguration()).thenReturn(configuration);
+    try {
+      underTest.create(repositoryXO);
+      Assert.fail("expected rejection of unknown recipe");
+    }
+    catch (IllegalArgumentException expected) {
+      // expected
+    }
+    verify(repositoryManager, org.mockito.Mockito.never()).create(any());
   }
 
   private StoreLoadParameters facetParameters(final String facets) {

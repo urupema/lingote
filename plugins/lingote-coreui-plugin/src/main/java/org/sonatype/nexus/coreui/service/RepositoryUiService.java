@@ -245,8 +245,13 @@ public class RepositoryUiService
   @RequiresAuthentication
   @Validate(groups = {Create.class, Default.class})
   public RepositoryXO create(final @NotNull @Valid RepositoryXO repositoryXO) throws Exception {
-    securityHelper.ensurePermitted(new RepositoryAdminPermission(repositoryXO.getFormat(), repositoryXO.getName(),
-        Collections.singletonList(BreadActions.ADD)));
+    // authorize against the format of the recipe actually being created, never the client-supplied format field
+    Recipe recipe = repositoryXO.getRecipe() == null ? null : recipes.get(repositoryXO.getRecipe());
+    if (recipe == null) {
+      throw new IllegalArgumentException("Unknown recipe: " + repositoryXO.getRecipe());
+    }
+    securityHelper.ensurePermitted(new RepositoryAdminPermission(recipe.getFormat().getValue(),
+        repositoryXO.getName(), Collections.singletonList(BreadActions.ADD)));
 
     initializeCleanupAttributes(repositoryXO);
 
