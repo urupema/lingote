@@ -50,8 +50,9 @@ import static com.google.common.base.Preconditions.checkNotNull;
  * when full, idle counters are dropped before active blocks.
  *
  * @since 3.76.1-lingote
+ *
+ * Bound explicitly by WebSecurityModule (installed without index scanning), hence not {@code @Named}.
  */
-@Named
 @Singleton
 public class AuthenticationAttemptGuard
 {

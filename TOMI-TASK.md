@@ -312,21 +312,17 @@ verified.
 
 ## Blockers and next steps
 
-- Diagnose and repair the inherited Nexus bootstrap failure. Three existing
-  `RepositoryPrivilegeApiResourceTest` cases also fail in CI with
-  `UnavailableSecurityManagerException`; the Trivy job failed on Maven Central
-  HTTP 429 during dependency resolution. Do not merge the current PR while
-  these checks are red.
-- Source-code repairs to Nexus-derived EPL files require the user's exact
-  authorization marker `REMOVE_LICENSE_BLOCK_EXPLICIT`; it has not been
-  received in this conversation.
-- After a working image exists, add the ECR repository and GitHub OIDC push
-  role in Infra, configure the single-instance persistent deployment and
-  registry host route, and provide the Forja's Lingote management credentials
-  through SOPS. AWS access is currently invalid, so no cloud or cluster change
-  has been applied or verified.
-- The public DNS name `registry.institutourupema.com.br` currently returns
-  `NXDOMAIN`; the Forja health endpoint remains HTTP 200.
+- The Nexus bootstrap and three `RepositoryPrivilegeApiResourceTest` errors
+  are repaired. The local container now starts and serves its REST status.
+- The Trivy workflow no longer fails on Maven Central HTTP 429. It still exits
+  1 under the configured vulnerability finding gate; inspect those findings
+  before considering merge.
+- Infra PR #209 has merged the ECR repository and OIDC push/pull roles, but its
+  `apply-aws` run is waiting for the required environment approval. No image
+  publication or live registry deployment has been confirmed yet.
+- Deployment still needs the approved IAM apply, a cluster workload and
+  Gateway route, SOPS-backed Forja management credentials, public DNS, and
+  production adapter configuration. The earlier DNS lookup was NXDOMAIN.
 
 
 ## Handoff update — bundle runtime and CI
@@ -351,7 +347,10 @@ verified.
   `org.sonatype.nexus:lingote-repository-content:3.76.1-01` POM. The scan
   workflow now installs the Maven reactor, uses Trivy's offline scan option
   from `trivy.yaml`, and skips generated build directories. The updated
-  automation contract passes locally (10 tests).
+  automation contract passes locally (10 tests). The latest GitHub run
+  installs the reactor and completes Trivy without the Maven Central 429;
+  Trivy exits 1 under the configured finding gate and uploads SARIF. GitHub's
+  Trivy check reports no new alerts in code changed by the PR.
 - Full local Python suite: 25 tests pass and the new OSGi contract fails as
   expected. `git diff --check` passes.
 
@@ -361,6 +360,67 @@ The required corrections to `feature.xml`, two POMs and the Java security test
 are EPL-1.0-derived. The exact `REMOVE_LICENSE_BLOCK_EXPLICIT` authorization
 has been requested and is pending. AWS access for the requested cluster
 verification is expired; permission to start `aws login` for
-`ClusterApiTunnel` is also pending. The updated scan configuration is not yet
-verified in CI. No image has been published and no cluster/DNS changes have
+`ClusterApiTunnel` is also pending. The updated scan configuration is verified to avoid the 429 but remains red
+under the finding gate. No image has been published and no cluster/DNS changes have
 been applied.
+
+## Handoff — bootstrap fix and local startup verification
+
+### Implemented slice and TDD
+
+- `WebSecurityModuleBootstrapTest` builds the security module with the
+  production `WireModule`, `TimeTypeConverter`, default properties and a Sisu
+  locator, without `SpaceModule`. Before the source fix, requesting
+  `WebSecurityManager` failed with Guice `NullInjectedIntoNonNullable` for the
+  `AuthenticationAttemptGuard` constructor parameter.
+- `WebSecurityModule` now explicitly binds `AuthenticationAttemptGuard` as a
+  singleton before eagerly constructing `NexusWebSecurityManager`. The guard no
+  longer has class-level `@Named`, because production owns the explicit
+  binding; retaining the index annotation caused duplicate bindings in tests
+  that use `SpaceModule`. Constructor property annotations remain unchanged.
+- Updated `project.aicp` with `@resolver edit-security-bootstrap` and the
+  `web-security-explicit-bindings` invariant. The OCI task now records the
+  runtime evidence and deployment blockers.
+
+### Verification
+
+- `./mvnw --batch-mode --no-transfer-progress -o -Dpublic -pl
+  components/lingote-security clean test`: 372 tests, 0 failures, 0 errors,
+  1 skipped.
+- `./mvnw --batch-mode --no-transfer-progress -o -Dpublic -pl
+  components/lingote-repository-services test
+  -Dtest=RepositoryPrivilegeApiResourceTest`: 17 passed.
+- `./mvnw --batch-mode --no-transfer-progress -o -Dpublic -DskipTests install
+  -pl assemblies/lingote-base-template -am`: 88-module reactor BUILD SUCCESS.
+- Refreshed `target/image-context/lingote-base-template-3.76.1-01.zip`; SHA-256
+  `d01e8e6e59f72c41822040033e1feac863454478aad32bbb42be9fbe694d82be`.
+- `docker build --no-cache --file packaging/oci/Dockerfile --tag
+  lingote-nexus-oss:review target/image-context`: succeeded.
+- Local container smoke: `GET /service/rest/v1/status` returned HTTP 200 and
+  logs reported `Started Sonatype Nexus OSS 3.76.1-01`.
+
+### Outstanding work
+
+- Run full Python tests and repository validation, then update PR #2 with these
+  changes. The Trivy job still exits 1 under its vulnerability finding gate,
+  although code scanning reported no new alerts in changed lines. Investigate
+  the findings before merge; do not bypass the gate.
+- The GitHub `apply-aws` run for Infra PR #209 is pending its required
+  environment approval. After that, publish the image, add a single-instance
+  persistent workload and registry route in Infra, configure the Forja secret
+  through SOPS, merge and release the corresponding Infra version, and verify
+  public DNS plus Docker login/push/pull and Forja image/run operations against
+  the live Lingote endpoint.
+
+### License Check
+
+Produced under the user's explicit `REMOVE_LICENSE_BLOCK_EXPLICIT` marker.
+The Nexus-derived source and regression test retain EPL-1.0 notices; downstream
+redistribution remains subject to EPL-1.0 obligations.
+
+### AICP Check
+
+`project.aicp` existed and guided the security module/bootstrap and OCI task.
+Added the security bootstrap resolver, recorded its test and invariant, and
+updated the task evidence. Ran the focused Maven tests and full 88-module
+assembly build; full Python and final AICP/path checks are still due.
