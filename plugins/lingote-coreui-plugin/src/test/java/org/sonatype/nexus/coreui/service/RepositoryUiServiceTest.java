@@ -33,6 +33,7 @@ import org.sonatype.nexus.repository.Repository;
 import org.sonatype.nexus.repository.cache.RepositoryCacheInvalidationService;
 import org.sonatype.nexus.repository.config.Configuration;
 import org.sonatype.nexus.repository.config.ConfigurationStore;
+import org.sonatype.nexus.repository.httpclient.HttpClientFacet;
 import org.sonatype.nexus.repository.manager.RepositoryManager;
 import org.sonatype.nexus.repository.rest.api.RepositoryMetricsDTO;
 import org.sonatype.nexus.repository.rest.api.RepositoryMetricsService;
@@ -46,6 +47,7 @@ import org.junit.Before;
 import org.junit.Test;
 import org.mockito.Mock;
 
+import org.apache.shiro.authz.AuthorizationException;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
@@ -237,5 +239,89 @@ public class RepositoryUiServiceTest
     StoreLoadParameters params = new StoreLoadParameters();
     params.setFilter(Collections.emptyList());
     return params;
+  }
+
+  @Test(expected = AuthorizationException.class)
+  public void updateRejectsAddingUnreadableGroupMember() throws Exception {
+    when(repositoryXO.getName()).thenReturn("group");
+    when(repositoryXO.getAttributes()).thenReturn(new HashMap<>());
+    org.mockito.Mockito.doThrow(new AuthorizationException()).when(repositoryPermissionChecker)
+        .ensureUserCanReadOrBrowseAddedGroupMembers(any(), any(), any());
+    try {
+      underTest.update(repositoryXO);
+    }
+    finally {
+      verify(repositoryPermissionChecker)
+          .ensureUserCanReadOrBrowseAddedGroupMembers(org.mockito.ArgumentMatchers.same(configuration), any(), any());
+      verify(repositoryManager, org.mockito.Mockito.never()).update(any());
+    }
+  }
+
+  @Test(expected = AuthorizationException.class)
+  public void createRejectsGroupWithUnreadableMember() throws Exception {
+    when(repositoryXO.getName()).thenReturn("group");
+    when(repositoryXO.getFormat()).thenReturn("format");
+    when(repositoryXO.getAttributes()).thenReturn(new HashMap<>());
+    when(repositoryManager.newConfiguration()).thenReturn(configuration);
+    org.mockito.Mockito.doThrow(new AuthorizationException()).when(repositoryPermissionChecker)
+        .ensureUserCanReadOrBrowseAddedGroupMembers(any(), any(), any());
+    try {
+      underTest.create(repositoryXO);
+    }
+    finally {
+      verify(repositoryPermissionChecker)
+          .ensureUserCanReadOrBrowseAddedGroupMembers(org.mockito.ArgumentMatchers.isNull(), any(), any());
+      verify(repositoryManager, org.mockito.Mockito.never()).create(any());
+    }
+  }
+
+  private StoreLoadParameters facetParameters(final String facets) {
+    StoreLoadParameters params = new StoreLoadParameters();
+    params.setFilter(Collections.singletonList(new StoreLoadParameters.Filter().property("facets").value(facets)));
+    when(configuration.getRepositoryName()).thenReturn("repo");
+    when(repositoryPermissionChecker.userCanBrowseRepositories(any(Configuration[].class)))
+        .thenAnswer(invocation -> new ArrayList<>(java.util.Arrays.asList(
+            (Configuration[]) invocation.getRawArguments()[0])));
+    return params;
+  }
+
+  @Test
+  public void facetFilterDoesNotResolveNamesOutsideFacetNamespace() {
+    Iterable<Configuration> result =
+        underTest.filter(facetParameters("java.lang.Runtime,org.sonatype.nexus.coreui.service.RepositoryUiService"));
+
+    verify(typeLookup, org.mockito.Mockito.never()).type(anyString());
+    assertThat(result.iterator().hasNext(), is(false));
+  }
+
+  @Test
+  public void facetFilterTreatsUnknownFacetAsNotAttached() {
+    when(typeLookup.type("org.sonatype.nexus.NoSuchFacet")).thenReturn(null);
+
+    Iterable<Configuration> result = underTest.filter(facetParameters("org.sonatype.nexus.NoSuchFacet"));
+
+    verify(repository, org.mockito.Mockito.never()).facet(any());
+    assertThat(result.iterator().hasNext(), is(false));
+  }
+
+  @Test
+  public void facetFilterIgnoresResolvedTypesThatAreNotFacets() {
+    when(typeLookup.type("org.sonatype.nexus.FakeFacet")).thenReturn((Class) String.class);
+
+    Iterable<Configuration> result = underTest.filter(facetParameters("org.sonatype.nexus.FakeFacet"));
+
+    verify(repository, org.mockito.Mockito.never()).facet(any());
+    assertThat(result.iterator().hasNext(), is(false));
+  }
+
+  @Test
+  public void facetFilterKeepsRepositoriesWithRequestedFacet() {
+    String name = HttpClientFacet.class.getName();
+    when(typeLookup.type(name)).thenReturn((Class) HttpClientFacet.class);
+    when(repository.facet(HttpClientFacet.class)).thenReturn(mock(HttpClientFacet.class));
+
+    Iterable<Configuration> result = underTest.filter(facetParameters(name));
+
+    assertThat(result.iterator().next(), is(configuration));
   }
 }

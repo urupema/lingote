@@ -259,6 +259,7 @@ public class RepositoryUiService
         .ifPresent(config::setRoutingRuleId);
 
     config.setAttributes(repositoryXO.getAttributes());
+    repositoryPermissionChecker.ensureUserCanReadOrBrowseAddedGroupMembers(null, config, repositoryManager::get);
 
     return asRepository(repositoryManager.create(config));
   }
@@ -296,6 +297,8 @@ public class RepositoryUiService
     updatedConfiguration.setOnline(repositoryXO.getOnline());
     updatedConfiguration.setRoutingRuleId(toDetachedEntityId(repositoryXO.getRoutingRuleId()));
     updatedConfiguration.setAttributes(repositoryXO.getAttributes());
+    repositoryPermissionChecker.ensureUserCanReadOrBrowseAddedGroupMembers(repository.getConfiguration(),
+        updatedConfiguration, repositoryManager::get);
 
     return asRepository(repositoryManager.update(updatedConfiguration));
   }

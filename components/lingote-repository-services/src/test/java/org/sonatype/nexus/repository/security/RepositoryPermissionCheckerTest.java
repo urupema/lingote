@@ -30,6 +30,7 @@ import org.sonatype.nexus.selector.SelectorConfiguration;
 import org.sonatype.nexus.selector.SelectorManager;
 
 import com.google.common.collect.ImmutableList;
+import org.apache.shiro.authz.AuthorizationException;
 import org.apache.shiro.authz.Permission;
 import org.apache.shiro.subject.Subject;
 import org.junit.Before;
@@ -265,5 +266,64 @@ public class RepositoryPermissionCheckerTest
     when(securityHelper
         .anyPermitted(subject, permissions))
         .thenReturn(hasPermission);
+  }
+
+  @Test
+  public void addingUnreadableGroupMemberIsRejected() {
+    Configuration proposed = groupConfig(REPOSITORY_NAME_1, REPOSITORY_NAME_2);
+    Configuration existing = groupConfig(REPOSITORY_NAME_1);
+    when(securityHelper.anyPermitted(any(Permission[].class))).thenReturn(false);
+    when(selectorManager.browse()).thenReturn(Collections.emptyList());
+
+    thrown.expect(AuthorizationException.class);
+    underTest.ensureUserCanReadOrBrowseAddedGroupMembers(existing, proposed, this::lookup);
+  }
+
+  @Test
+  public void creatingGroupWithUnreadableMemberIsRejected() {
+    when(securityHelper.anyPermitted(any(Permission[].class))).thenReturn(false);
+    when(selectorManager.browse()).thenReturn(Collections.emptyList());
+
+    thrown.expect(AuthorizationException.class);
+    underTest.ensureUserCanReadOrBrowseAddedGroupMembers(null, groupConfig(REPOSITORY_NAME_1), this::lookup);
+  }
+
+  @Test
+  public void addingReadableGroupMemberIsAllowed() {
+    when(securityHelper.anyPermitted(any(Permission[].class))).thenReturn(true);
+
+    underTest.ensureUserCanReadOrBrowseAddedGroupMembers(null, groupConfig(REPOSITORY_NAME_1), this::lookup);
+  }
+
+  @Test
+  public void existingUnreadableGroupMembersAreNotRechecked() {
+    when(securityHelper.anyPermitted(any(Permission[].class))).thenReturn(false);
+    when(selectorManager.browse()).thenReturn(Collections.emptyList());
+
+    // reordering / removing members of a stored group must keep working
+    underTest.ensureUserCanReadOrBrowseAddedGroupMembers(groupConfig(REPOSITORY_NAME_1, REPOSITORY_NAME_2),
+        groupConfig(REPOSITORY_NAME_2), this::lookup);
+    verify(securityHelper, never()).anyPermitted(any(Permission[].class));
+  }
+
+  @Test
+  public void nonGroupConfigurationIsIgnored() {
+    Configuration proposed = org.mockito.Mockito.mock(Configuration.class);
+    when(proposed.getAttributes()).thenReturn(Collections.singletonMap("storage", Collections.emptyMap()));
+
+    underTest.ensureUserCanReadOrBrowseAddedGroupMembers(null, proposed, this::lookup);
+    verify(securityHelper, never()).anyPermitted(any(Permission[].class));
+  }
+
+  private Repository lookup(final String name) {
+    return REPOSITORY_NAME_1.equals(name) ? repository1 : REPOSITORY_NAME_2.equals(name) ? repository2 : null;
+  }
+
+  private static Configuration groupConfig(final String... members) {
+    Configuration config = org.mockito.Mockito.mock(Configuration.class);
+    java.util.Map<String, java.util.Map<String, Object>> attributes = new java.util.HashMap<>();
+    attributes.put("group", Collections.singletonMap("memberNames", new ArrayList<>(asList(members))));
+    when(config.getAttributes()).thenReturn(attributes);
+    return config;
   }
 }

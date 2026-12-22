@@ -229,4 +229,50 @@ public class AuthorizingRepositoryManagerTest
     verify(groupFacet).invalidateGroupCaches();
     verifyNoMoreInteractions(repositoryManager, repositoryPermissionChecker, groupFacet);
   }
+
+  @Test
+  public void createRejectsGroupWithUnreadableMember() throws Exception {
+    org.sonatype.nexus.repository.config.Configuration configuration =
+        mock(org.sonatype.nexus.repository.config.Configuration.class);
+    when(configuration.getRecipeName()).thenReturn("maven2-group");
+    when(configuration.getRepositoryName()).thenReturn("group");
+    doThrow(new AuthorizationException()).when(repositoryPermissionChecker)
+        .ensureUserCanReadOrBrowseAddedGroupMembers(any(), any(), any());
+
+    try {
+      authorizingRepositoryManager.create(configuration);
+      org.junit.Assert.fail("expected AuthorizationException");
+    }
+    catch (AuthorizationException expected) {
+      // expected
+    }
+    verify(repositoryPermissionChecker)
+        .ensureUserCanReadOrBrowseAddedGroupMembers(org.mockito.ArgumentMatchers.isNull(), eq(configuration), any());
+    verify(repositoryManager, org.mockito.Mockito.never()).create(any());
+  }
+
+  @Test
+  public void updateRejectsAddingUnreadableGroupMember() throws Exception {
+    org.sonatype.nexus.repository.config.Configuration stored =
+        mock(org.sonatype.nexus.repository.config.Configuration.class);
+    org.sonatype.nexus.repository.config.Configuration copy =
+        mock(org.sonatype.nexus.repository.config.Configuration.class);
+    org.sonatype.nexus.repository.config.Configuration request =
+        mock(org.sonatype.nexus.repository.config.Configuration.class);
+    when(request.getRepositoryName()).thenReturn("repository");
+    when(repository.getConfiguration()).thenReturn(stored);
+    when(stored.copy()).thenReturn(copy);
+    doThrow(new AuthorizationException()).when(repositoryPermissionChecker)
+        .ensureUserCanReadOrBrowseAddedGroupMembers(any(), any(), any());
+
+    try {
+      authorizingRepositoryManager.update(request);
+      org.junit.Assert.fail("expected AuthorizationException");
+    }
+    catch (AuthorizationException expected) {
+      // expected
+    }
+    verify(repositoryPermissionChecker).ensureUserCanReadOrBrowseAddedGroupMembers(eq(stored), eq(copy), any());
+    verify(repositoryManager, org.mockito.Mockito.never()).update(any());
+  }
 }

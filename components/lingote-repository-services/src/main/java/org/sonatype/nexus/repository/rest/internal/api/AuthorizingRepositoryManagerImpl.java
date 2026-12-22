@@ -77,6 +77,7 @@ public class AuthorizingRepositoryManagerImpl
   public void create(@Nonnull final Configuration configuration) throws Exception {
     String format = configuration.getRecipeName().split("-")[0];
     repositoryPermissionChecker.ensureUserCanAdmin(ADD, format, configuration.getRepositoryName());
+    repositoryPermissionChecker.ensureUserCanReadOrBrowseAddedGroupMembers(null, configuration, repositoryManager::get);
     repositoryManager.create(configuration);
   }
 
@@ -88,6 +89,8 @@ public class AuthorizingRepositoryManagerImpl
       updatedConfig.setRoutingRuleId(configuration.getRoutingRuleId());
       updatedConfig.setOnline(configuration.isOnline());
       updatedConfig.setAttributes(configuration.getAttributes());
+      repositoryPermissionChecker.ensureUserCanReadOrBrowseAddedGroupMembers(repository.getConfiguration(),
+          updatedConfig, repositoryManager::get);
       repositoryManager.update(updatedConfig);
       return true;
     }

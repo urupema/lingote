@@ -13,15 +13,19 @@
 package org.sonatype.nexus.repository.security;
 
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
 
+import javax.annotation.Nullable;
 import javax.inject.Inject;
 import javax.inject.Named;
 import javax.inject.Singleton;
@@ -230,6 +234,53 @@ public class RepositoryPermissionChecker
    */
   public void ensureUserCanAdmin(final String action, final String format, final String repositoryName) {
     securityHelper.ensurePermitted(new RepositoryAdminPermission(format, repositoryName, singletonList(action)));
+  }
+
+  /**
+   * Ensures the current user can read or browse every group member that the proposed configuration adds compared to
+   * the existing configuration (all members when creating). Members already present in the stored configuration are
+   * not re-checked so existing groups remain editable. Non-group configurations are ignored.
+   *
+   * @param existing the stored configuration, or {@code null} when creating a repository
+   * @param proposed the configuration about to be saved
+   * @param lookup resolves a member name to a repository, may return {@code null} for unknown names
+   * @throws AuthorizationException if an added member is not readable or browsable by the user
+   */
+  public void ensureUserCanReadOrBrowseAddedGroupMembers(
+      @Nullable final Configuration existing,
+      final Configuration proposed,
+      final Function<String, Repository> lookup)
+  {
+    checkNotNull(proposed);
+    checkNotNull(lookup);
+    Map<String, String> added = groupMemberNames(proposed);
+    if (existing != null) {
+      added.keySet().removeAll(groupMemberNames(existing).keySet());
+    }
+    for (String memberName : added.values()) {
+      Repository member = lookup.apply(memberName);
+      if (member != null && !userCanReadOrBrowse(member)) {
+        throw new AuthorizationException("Not permitted to add a group member the user cannot read or browse");
+      }
+    }
+  }
+
+  /**
+   * @return member names keyed by their lower-cased form (repository names are case-insensitive)
+   */
+  private static Map<String, String> groupMemberNames(final Configuration configuration) {
+    Map<String, String> names = new LinkedHashMap<>();
+    Map<String, Map<String, Object>> attributes = configuration.getAttributes();
+    Map<String, Object> group = attributes == null ? null : attributes.get("group");
+    Object members = group == null ? null : group.get("memberNames");
+    if (members instanceof Collection) {
+      for (Object name : (Collection<?>) members) {
+        if (name != null) {
+          names.putIfAbsent(name.toString().toLowerCase(Locale.ENGLISH), name.toString());
+        }
+      }
+    }
+    return names;
   }
 
   private <U> List<U> userHasPermission(
