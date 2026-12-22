@@ -22,6 +22,7 @@ class AutomationContractTest(unittest.TestCase):
         self.assertTrue(workflow.is_file(), "security workflow is missing")
         content = workflow.read_text()
         self.assertIn("aquasecurity/trivy-action", content)
+        self.assertRegex(content, r"version:\s*'v\d+\.\d+\.\d+'")
         self.assertIn("scan-type: 'fs'", content)
         self.assertIn("exit-code: '1'", content)
         self.assertIn("format: 'sarif'", content)
