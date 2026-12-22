@@ -25,6 +25,7 @@ import org.sonatype.goodies.testsupport.TestSupport;
 import org.sonatype.nexus.common.event.EventManager;
 import org.sonatype.nexus.datastore.DataStoreConfigurationManager;
 import org.sonatype.nexus.datastore.DataStoreDescriptor;
+import org.sonatype.nexus.datastore.DataStoreInUseException;
 import org.sonatype.nexus.datastore.DataStoreRestorer;
 import org.sonatype.nexus.datastore.DataStoreSupport;
 import org.sonatype.nexus.datastore.DataStoreUsageChecker;
@@ -289,6 +290,42 @@ public class DataStoreManagerImplTest
     expected.verify(store).start();
 
     expected.verifyNoMoreInteractions();
+  }
+
+  @Test
+  public void startupFailsWhenDataStoreIsInUseByAnotherInstance() throws Exception {
+    underTest.stop();
+    DataStoreSupport<?> lockedStore = mockDataStore();
+    doThrow(new DataStoreInUseException("in use")).when(lockedStore).start();
+    when(prototypeTest.get()).thenAnswer(invocation -> lockedStore);
+    when(configurationManager.load()).thenReturn(ImmutableList.of(newDataStoreConfiguration("locked")));
+
+    Exception e = assertThrows(Exception.class, underTest::start);
+
+    assertThat(hasCause(e, DataStoreInUseException.class), is(true));
+    assertThat(underTest.get("locked").isPresent(), is(false));
+  }
+
+  @Test
+  public void otherRestoreProblemsDoNotAbortStartup() throws Exception {
+    underTest.stop();
+    DataStoreSupport<?> brokenStore = mockDataStore();
+    doThrow(new IllegalStateException("broken")).when(brokenStore).start();
+    when(prototypeTest.get()).thenAnswer(invocation -> brokenStore);
+    when(configurationManager.load()).thenReturn(ImmutableList.of(newDataStoreConfiguration("broken")));
+
+    underTest.start();
+
+    assertThat(underTest.get("broken").isPresent(), is(false));
+  }
+
+  private static boolean hasCause(final Throwable e, final Class<? extends Throwable> type) {
+    for (Throwable t = e; t != null; t = t.getCause()) {
+      if (type.isInstance(t)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private DataStoreSupport<?> mockDataStore() {

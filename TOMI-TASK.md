@@ -218,3 +218,56 @@ Alguns módulos tiveram somente testes focados; não houve um `clean install`
 integral depois de todos os backports. Revisar `CVE-STATUS.md` antes de iniciar
 HA; manter Trivy e o build/test workflow separados da análise de CVEs de
 produto. Não anunciar o fork como livre de CVEs.
+
+# Handoff — concorrência e exclusão de instância PostgreSQL
+
+## Objetivo e contrato
+
+Aplicar princípios de disponibilidade do Harbor sem anunciar active/active que
+o OSS não implementa. Limitar crescimento da fila de flush da busca e impedir
+que dois processos iniciem o mesmo datastore PostgreSQL ativo. H2 e a execução
+com um único processo mantêm o caminho existente.
+
+## Implementação
+
+- `SearchEventHandler` limita a fila de triggers de flush com
+  `nexus.search.event.handler.flushQueueCapacity` (0 deriva de
+  `flushPoolSize`), mantém pedidos em `pendingRequests` quando um trigger é
+  recusado e adiciona métricas de pedidos pendentes, rejeições e execução no
+  chamador.
+- `PostgresInstanceLock` usa advisory lock de sessão em conexão dedicada,
+  adquirida antes do pool MyBatis. Conflito lança `DataStoreInUseException`,
+  propagada pelo `DataStoreManagerImpl` para falhar a fase STORAGE. A espera
+  passiva é opt-in via `lingote.datastore.instanceLock.waitSeconds` (padrão 0)
+  e pode ser interrompida no shutdown. Na perda do lock, o pool é fechado e o
+  lifecycle solicita saída do processo. A trava não coordena o blobstore nem
+  torna o sistema active/active.
+- `SEGURANCA-HA.md` e `project.aicp` registram limites, contrato e verificações.
+
+## Verificações
+
+- `./mvnw --batch-mode --no-transfer-progress -o -Dpublic -pl
+  components/lingote-repository-content test`: 285 testes, zero falhas, 3
+  ignorados (288 casos totais).
+- `./mvnw --batch-mode --no-transfer-progress -o -Dpublic -pl
+  components/lingote-datastore-mybatis test
+  -Dtest=PostgresInstanceLockTest,MyBatisDataStoreInstanceLockTest,PostgresInstanceLockPostgresTest`:
+  22 testes, zero falhas, 5 ignorados.
+- `./mvnw --batch-mode --no-transfer-progress -o -Dpublic -pl
+  components/lingote-datastore,components/lingote-datastore-mybatis install`:
+  BUILD SUCCESS; 21 testes no datastore e 43 no MyBatis, zero falhas e 5
+  ignorados.
+- `DataStoreManagerImplTest`: 10 testes, zero falhas.
+- `git diff --check`: passou.
+
+## Limites
+
+Os testes opcionais que precisam de PostgreSQL foram ignorados nas execuções
+locais reproduzidas nesta rodada; não foi validado aqui um processo Nexus
+completo contra PostgreSQL. O lock detecta perda periodicamente (intervalo de
+5 segundos) e fecha o pool/solicita shutdown; não há fencing token por
+transação. A espera passiva não elimina a janela entre a perda do lock e o
+shutdown completo do ativo. O tempo para expirar sessão morta depende dos
+keepalives TCP do PostgreSQL. Ainda faltam coordenação do blobstore, barramento
+distribuído, replicação de cache e suporte active/active. Não há medição de
+carga real do Elasticsearch.

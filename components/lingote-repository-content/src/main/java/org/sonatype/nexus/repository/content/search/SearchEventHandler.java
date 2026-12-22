@@ -21,9 +21,10 @@ import java.util.OptionalInt;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
-import java.util.concurrent.ThreadPoolExecutor.AbortPolicy;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
 import javax.annotation.Nullable;
 import javax.inject.Named;
@@ -93,6 +94,11 @@ public abstract class SearchEventHandler
 
   protected static final String FLUSH_POOL_SIZE = HANDLER_KEY_PREFIX + "flushPoolSize";
 
+  /**
+   * Maximum number of flush/purge triggers waiting for a worker; {@code 0} (default) uses the pool size.
+   */
+  protected static final String FLUSH_QUEUE_CAPACITY = HANDLER_KEY_PREFIX + "flushQueueCapacity";
+
   enum RequestType
   {
     INDEX,
@@ -115,6 +121,12 @@ public abstract class SearchEventHandler
 
   private final int poolSize;
 
+  private final int queueCapacity;
+
+  private final AtomicLong rejectedFlushes = new AtomicLong();
+
+  private final AtomicLong callerRunsFlushes = new AtomicLong();
+
   protected ThreadPoolExecutor threadPoolExecutor;
 
   private Object flushMutex = new Object();
@@ -131,6 +143,21 @@ public abstract class SearchEventHandler
       @Named("${" + NO_PURGE_DELAY_KEY + ":-true}") final boolean noPurgeDelay,
       @Named("${" + FLUSH_POOL_SIZE + ":-128}") final int poolSize)
   {
+    this(repositoryManager, periodicJobService, flushOnCount, flushOnSeconds, noPurgeDelay, poolSize, 0);
+  }
+
+  /**
+   * @param queueCapacity maximum flush/purge triggers waiting for a worker; {@code 0} means one per pool thread
+   */
+  public SearchEventHandler(
+      final RepositoryManager repositoryManager,
+      final PeriodicJobService periodicJobService,
+      final int flushOnCount,
+      final int flushOnSeconds,
+      final boolean noPurgeDelay,
+      final int poolSize,
+      final int queueCapacity)
+  {
     this.repositoryManager = checkNotNull(repositoryManager);
     this.periodicJobService = checkNotNull(periodicJobService);
     checkArgument(flushOnCount > 0, FLUSH_ON_COUNT_KEY + " must be positive");
@@ -141,6 +168,10 @@ public abstract class SearchEventHandler
 
     checkArgument(poolSize > 0, "Pool size must be greater than zero");
     this.poolSize = poolSize;
+
+    checkArgument(queueCapacity >= 0, FLUSH_QUEUE_CAPACITY + " must not be negative");
+    // every queued task drains the same shared page source, so more waiting triggers than workers add no throughput
+    this.queueCapacity = queueCapacity == 0 ? poolSize : queueCapacity;
   }
 
   @Override
@@ -155,9 +186,8 @@ public abstract class SearchEventHandler
         poolSize, // max-size
         0L, // keep-alive
         TimeUnit.MILLISECONDS,
-        new LinkedBlockingQueue<>(), // allow queueing up of requests
-        new NexusThreadFactory(getThreadPoolId(), "flushAndPurge", MIN_PRIORITY),
-        new AbortPolicy());
+        new LinkedBlockingQueue<>(queueCapacity), // bounded: requests themselves live in pendingRequests
+        new NexusThreadFactory(getThreadPoolId(), "flushAndPurge", MIN_PRIORITY));
   }
 
   protected String getThreadPoolId() {
@@ -177,6 +207,26 @@ public abstract class SearchEventHandler
   @Gauge(name = "nexus.search.eventHandler.executor.queueSize")
   public int searchEventQueue() {
     return threadPoolExecutor.getQueue().size();
+  }
+
+  @Gauge(name = "nexus.search.eventHandler.pendingRequests")
+  public int pendingRequestCount() {
+    return pendingRequests.size();
+  }
+
+  @Gauge(name = "nexus.search.eventHandler.executor.rejectedFlushes")
+  public long rejectedFlushCount() {
+    return rejectedFlushes.get();
+  }
+
+  @Gauge(name = "nexus.search.eventHandler.executor.callerRunsFlushes")
+  public long callerRunsFlushCount() {
+    return callerRunsFlushes.get();
+  }
+
+  @VisibleForTesting
+  int flushQueueCapacity() {
+    return queueCapacity;
   }
 
   /**
@@ -361,7 +411,7 @@ public abstract class SearchEventHandler
     // if there are lots of pending requests then reduce count by a page and
     // trigger an asynchronous flush event (which will actually do the work)
     if (pendingCount.getAndUpdate(c -> c >= flushOnCount ? c - flushOnCount : c) >= flushOnCount) {
-      threadPoolExecutor.execute(() -> flushPageOfComponents(null));
+      submitFlush(null, true);
       return true;
     }
     return false;
@@ -371,17 +421,45 @@ public abstract class SearchEventHandler
     // if it's still too early to flush requests, but we don't want to delay
     // outstanding purge requests then trigger an asynchronous purge event
     if (!maybeTriggerAsyncFlush() && noPurgeDelay) {
-      threadPoolExecutor.execute(() -> flushPageOfComponents(PURGE));
+      submitFlush(PURGE, false);
       return true;
     }
     return false;
   }
 
   /**
+   * Backpressure: a trigger only asks a worker to drain a page of {@link #pendingRequests}; the requests themselves
+   * are never held by the executor. When the bounded queue is full the trigger is dropped and the requests stay
+   * pending: the periodic flush drains them and the reserved page count is restored so later events re-trigger.
+   * Without a periodic flush ({@code flushOnCount == 1}) the publishing thread runs the flush itself.
+   */
+  private void submitFlush(@Nullable final RequestType requestType, final boolean pageReserved) {
+    try {
+      threadPoolExecutor.execute(() -> flushPageOfComponents(requestType));
+    }
+    catch (RejectedExecutionException e) {
+      if (threadPoolExecutor.isShutdown()) {
+        return; // stopping; nothing will be flushed any more
+      }
+      rejectedFlushes.incrementAndGet();
+      if (flushOnCount > 1) {
+        if (pageReserved) {
+          pendingCount.addAndGet(flushOnCount);
+        }
+      }
+      else {
+        callerRunsFlushes.incrementAndGet();
+        flushPageOfComponents(requestType);
+      }
+    }
+  }
+
+  /**
    * Used by scheduled flush task to poll for work.
    */
   void pollSearchUpdateRequest() {
-    if (pendingCount.get() > 0) {
+    // check the map, not the trigger counter, so requests whose trigger was dropped are always drained
+    if (!pendingRequests.isEmpty()) {
       flushPageOfComponents(null);
     }
   }

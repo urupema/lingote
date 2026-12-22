@@ -30,6 +30,7 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Properties;
+import java.util.concurrent.TimeUnit;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Predicate;
@@ -51,6 +52,7 @@ import org.sonatype.nexus.common.log.LogManager;
 import org.sonatype.nexus.common.log.LoggerLevel;
 import org.sonatype.nexus.common.stateguard.Guarded;
 import org.sonatype.nexus.common.stateguard.StatePrerequisitesInvalidException;
+import org.sonatype.nexus.common.property.SystemPropertiesHelper;
 import org.sonatype.nexus.common.thread.TcclBlock;
 import org.sonatype.nexus.crypto.LegacyCipherFactory.PbeCipher;
 import org.sonatype.nexus.crypto.internal.CryptoHelperImpl;
@@ -180,7 +182,10 @@ public class MyBatisDataStore
 
   private ManagedLifecycleManager managedLifecycleManager;
 
-  private HikariDataSource dataSource;
+  private volatile HikariDataSource dataSource;
+
+  @Nullable
+  private PostgresInstanceLock instanceLock;
 
   private Configuration mybatisConfig;
 
@@ -255,6 +260,27 @@ public class MyBatisDataStore
 
     HikariConfig hikariConfig = configureHikari(storeName, attributes);
 
+    // refuse to share an active PostgreSQL datastore before any service can write state through this store
+    acquireInstanceLock(hikariConfig);
+    try {
+      startWithLock(storeName, hikariConfig, originalHikariPoolLogLevel);
+    }
+    catch (Exception | LinkageError e) {
+      // a failed start must not keep the lock, otherwise a restart/rollback of this store would be refused
+      if (dataSource != null) {
+        dataSource.close();
+        dataSource = null;
+      }
+      releaseInstanceLock();
+      throw e;
+    }
+  }
+
+  private void startWithLock(
+      final String storeName,
+      final HikariConfig hikariConfig,
+      final LoggerLevel originalHikariPoolLogLevel) throws Exception
+  {
     try {
       dataSource = new HikariDataSource(hikariConfig);
     }catch (Exception exception) {
@@ -264,6 +290,9 @@ public class MyBatisDataStore
       else {
         throw exception;
       }
+    }
+    if (instanceLock != null) {
+      instanceLock.startMonitoring();
     }
 
     if (logManager!=null) {
@@ -298,6 +327,7 @@ public class MyBatisDataStore
     }
     finally {
       dataSource = null;
+      releaseInstanceLock();
     }
   }
 
@@ -476,6 +506,86 @@ public class MyBatisDataStore
     }
 
     return properties.getProperty("jdbcUrl").startsWith("jdbc:postgresql");
+  }
+
+  private void acquireInstanceLock(final HikariConfig hikariConfig) throws SQLException {
+    if (!PostgresInstanceLock.appliesTo(hikariConfig.getJdbcUrl())) {
+      return; // H2 is embedded and file-locked; the advisory lock only guards shared PostgreSQL stores
+    }
+    String schema = isBlank(hikariConfig.getSchema()) ? "public" : hikariConfig.getSchema();
+    // Advisory locks are scoped to the connected database; key only by schema so aliases of the same
+    // database/schema cannot bypass single-writer protection by using a different logical store name.
+    PostgresInstanceLock lock = new PostgresInstanceLock(() -> openLockConnection(hikariConfig),
+        schema, this::fenceAfterLockLoss, instanceLockWaitMillis(), PostgresInstanceLock.DEFAULT_RETRY_MILLIS,
+        ManagedLifecycleManager::isShuttingDown);
+    lock.acquire();
+    instanceLock = lock;
+  }
+
+  /**
+   * Explicit passive-standby wait for a busy lock; default 0 keeps the fail-fast behaviour.
+   */
+  static final String INSTANCE_LOCK_WAIT_PROPERTY = "lingote.datastore.instanceLock.waitSeconds";
+
+  static long instanceLockWaitMillis() {
+    long seconds = SystemPropertiesHelper.getLong(INSTANCE_LOCK_WAIT_PROPERTY, 0);
+    checkArgument(seconds >= 0, INSTANCE_LOCK_WAIT_PROPERTY + " must be >= 0");
+    return TimeUnit.SECONDS.toMillis(seconds);
+  }
+
+  /**
+   * Opens a connection outside the pool so the advisory lock lives exactly as long as this session.
+   */
+  private static Connection openLockConnection(final HikariConfig hikariConfig) throws SQLException {
+    Properties properties = new Properties();
+    properties.putAll(hikariConfig.getDataSourceProperties());
+    if (hikariConfig.getUsername() != null) {
+      properties.setProperty("user", hikariConfig.getUsername());
+    }
+    if (hikariConfig.getPassword() != null) {
+      properties.setProperty("password", hikariConfig.getPassword());
+    }
+    properties.setProperty("tcpKeepAlive", "true");
+    properties.setProperty("connectTimeout", "5");
+    properties.setProperty("socketTimeout", "10");
+    properties.setProperty("ApplicationName", "lingote-instance-lock");
+    Connection connection = new org.postgresql.Driver().connect(hikariConfig.getJdbcUrl(), properties);
+    if (connection == null) {
+      throw new SQLException("PostgreSQL driver rejected URL for instance lock");
+    }
+    return connection;
+  }
+
+  /**
+   * Another instance may now own the store: stop handing out database connections from this one.
+   */
+  void fenceAfterLockLoss() {
+    HikariDataSource fenced = dataSource;
+    if (fenced != null) {
+      fenced.close();
+    }
+    try {
+      // A closed pool makes datastore operations fail, but the rest of the process could still write blobs or
+      // report itself ready. Exit so the orchestrator removes this former lock holder from service.
+      managedLifecycleManager.shutdownWithExitCode(1);
+    }
+    catch (Exception e) {
+      log.error("Could not shut down after losing the PostgreSQL datastore lock", e);
+    }
+  }
+
+  private void releaseInstanceLock() {
+    if (instanceLock != null) {
+      instanceLock.release();
+      instanceLock = null;
+    }
+  }
+
+  @VisibleForTesting
+  void checkInstanceLock() {
+    if (instanceLock != null) {
+      instanceLock.check();
+    }
   }
 
   private boolean isSqlDbConfigured() {

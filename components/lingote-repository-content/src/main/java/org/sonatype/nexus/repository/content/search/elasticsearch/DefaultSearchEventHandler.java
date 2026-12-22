@@ -39,8 +39,9 @@ public class DefaultSearchEventHandler
       @Named("${" + FLUSH_ON_COUNT_KEY + ":-100}") final int flushOnCount,
       @Named("${" + FLUSH_ON_SECONDS_KEY + ":-2}") final int flushOnSeconds,
       @Named("${" + NO_PURGE_DELAY_KEY + ":-true}") final boolean noPurgeDelay,
-      @Named("${" + FLUSH_POOL_SIZE + ":-128}") final int poolSize)
+      @Named("${" + FLUSH_POOL_SIZE + ":-128}") final int poolSize,
+      @Named("${" + FLUSH_QUEUE_CAPACITY + ":-0}") final int queueCapacity)
   {
-    super(repositoryManager, periodicJobService, flushOnCount, flushOnSeconds, noPurgeDelay, poolSize);
+    super(repositoryManager, periodicJobService, flushOnCount, flushOnSeconds, noPurgeDelay, poolSize, queueCapacity);
   }
 }

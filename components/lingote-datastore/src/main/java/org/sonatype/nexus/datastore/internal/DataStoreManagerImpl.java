@@ -31,6 +31,7 @@ import org.sonatype.nexus.common.stateguard.Guarded;
 import org.sonatype.nexus.common.stateguard.StateGuardLifecycleSupport;
 import org.sonatype.nexus.datastore.DataStoreConfigurationManager;
 import org.sonatype.nexus.datastore.DataStoreDescriptor;
+import org.sonatype.nexus.datastore.DataStoreInUseException;
 import org.sonatype.nexus.datastore.DataStoreRestorer;
 import org.sonatype.nexus.datastore.DataStoreUsageChecker;
 import org.sonatype.nexus.datastore.api.DataAccess;
@@ -173,6 +174,10 @@ public class DataStoreManagerImpl
     try {
       restorer.maybeRestore(configuration);
       doCreate(configuration);
+    }
+    catch (DataStoreInUseException e) {
+      // another instance owns this store: abort startup before services that write state are started
+      throw e;
     }
     catch (Exception e) {
       log.warn("Problem restoring {}", configuration, e);

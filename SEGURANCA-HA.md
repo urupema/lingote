@@ -45,6 +45,18 @@ configuração `nexus.clustered` é explicitamente recusada como HA-C legado e
 não suportado. As APIs e o estado local não foram convertidos para uma
 arquitetura multi-writer.
 
+Com datastore PostgreSQL, cada store mantém um advisory lock de sessão em
+conexão dedicada: uma segunda instância apontando para o mesmo banco/schema
+falha na fase STORAGE com `DataStoreInUseException`, antes dos serviços que
+gravam estado. A propriedade `lingote.datastore.instanceLock.waitSeconds`
+permite uma espera passiva limitada (padrão `0`, fail-fast); o standby bloqueia
+na fase STORAGE e não recebe tráfego antes de adquirir o lock. Se a sessão do
+lock cair, a instância fecha o pool e pede shutdown com código diferente de
+zero para sair de serviço. O checker roda a cada 5s e limita a consulta de
+validação; não há fencing token por transação. O tempo até o PostgreSQL detectar
+uma partição depende dos TCP keepalives configurados no servidor. Esta proteção
+não coordena o blobstore compartilhado e não habilita active/active.
+
 Por isso, este fork ainda **não oferece HA ativa/ativa em Kubernetes**. Não
 execute múltiplas réplicas do Lingote apontando para o mesmo banco ou blobstore;
 isso não é uma topologia validada e pode comprometer dados. Uma implantação
