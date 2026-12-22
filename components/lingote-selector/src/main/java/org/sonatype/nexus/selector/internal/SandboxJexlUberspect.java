@@ -13,6 +13,7 @@
 package org.sonatype.nexus.selector.internal;
 
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -21,12 +22,15 @@ import com.google.common.collect.ImmutableSet;
 import org.apache.commons.jexl3.JexlEngine;
 import org.apache.commons.jexl3.internal.introspection.Uberspect;
 import org.apache.commons.jexl3.introspection.JexlMethod;
+import org.apache.commons.jexl3.introspection.JexlPropertyGet;
 import org.apache.commons.jexl3.introspection.JexlPropertySet;
 import org.apache.commons.jexl3.introspection.JexlUberspect;
 import org.apache.commons.logging.LogFactory;
 
 /**
- * Uberspect for Jexl which blocks writes and allows very limited methods
+ * Uberspect for Jexl which blocks writes and allows very limited methods.
+ * Property reads are restricted to {@link Map} key lookups and integer indexes into {@link List}s or arrays;
+ * bean getters, public fields and duck-typed {@code get(name)} calls are never resolved.
  *
  * @since 3.15
  */
@@ -58,6 +62,26 @@ public class SandboxJexlUberspect extends Uberspect
     }
     else if (obj instanceof Collection && COLLECTION_METHODS.contains(method)) {
       return super.getMethod(obj, method, args);
+    }
+    return null;
+  }
+
+  @Override
+  public JexlPropertyGet getPropertyGet(final Object obj, final Object identifier) {
+    return getPropertyGet(null, obj, identifier);
+  }
+
+  @Override
+  public JexlPropertyGet getPropertyGet(
+      final List<PropertyResolver> resolvers,
+      final Object obj,
+      final Object identifier)
+  {
+    if (obj instanceof Map) {
+      return super.getPropertyGet(Collections.singletonList(JexlResolver.MAP), obj, identifier);
+    }
+    if ((obj instanceof List || (obj != null && obj.getClass().isArray())) && identifier instanceof Integer) {
+      return super.getPropertyGet(Collections.singletonList(JexlResolver.LIST), obj, identifier);
     }
     return null;
   }

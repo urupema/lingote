@@ -175,6 +175,45 @@ public class JexlSelectorTest
     selector.evaluate(source);
   }
 
+  @Test
+  public void testMapDotPropertyStillAllowed() {
+    assertTrue(buildSelector("someMap.a == 'alfa'").evaluate(source));
+  }
+
+  @Test
+  public void testGetterReadOnStringBlocked() {
+    assertPropertyReadBlocked("someString.class.name == 'java.lang.String'");
+  }
+
+  @Test
+  public void testGetterReadOnObjectBlocked() {
+    assertPropertyReadBlocked("writeableObj.class != null");
+  }
+
+  @Test
+  public void testClassLoaderReadBlocked() {
+    assertPropertyReadBlocked("writeableObj.class.classLoader != null");
+  }
+
+  @Test
+  public void testBracketGetterReadBlocked() {
+    assertPropertyReadBlocked("someString['bytes'] != null");
+  }
+
+  @Test
+  public void testGetterReadOnMapObjectBlocked() {
+    assertPropertyReadBlocked("someMap.class != null");
+  }
+
+  private void assertPropertyReadBlocked(final String expression) {
+    try {
+      assertFalse(expression, buildSelector(expression).evaluate(source));
+    }
+    catch (JexlException e) {
+      // blocked by sandbox: acceptable
+    }
+  }
+
   private JexlSelector buildSelector(final String expression) {
     return new JexlSelector(engine.buildExpression(expression, true));
   }
