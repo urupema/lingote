@@ -25,12 +25,26 @@ jobs:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Set up Java 17 and Maven cache
+        uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      # Populate the local repository so Trivy resolves first-party and
+      # transitive Maven dependencies without repeatedly querying Maven Central.
+      - name: Install Maven reactor for dependency scanning
+        run: ./mvnw --batch-mode --no-transfer-progress clean install -Dpublic -DskipTests
+
       - name: Scan dependencies, configuration, and secrets
         uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
         with:
           version: 'v0.77.0'
+          trivy-config: 'trivy.yaml'
           scan-type: 'fs'
           scan-ref: '.'
+          skip-dirs: '**/target,**/node_modules,**/build'
           scanners: 'vuln,misconfig,secret'
           severity: 'UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL'
           ignore-unfixed: false

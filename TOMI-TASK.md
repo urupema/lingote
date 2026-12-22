@@ -314,8 +314,9 @@ verified.
 
 - Diagnose and repair the inherited Nexus bootstrap failure. Three existing
   `RepositoryPrivilegeApiResourceTest` cases also fail in CI with
-  `UnavailableSecurityManagerException`; the Trivy job reports dependency
-  vulnerabilities. Do not merge the current PR while these checks are red.
+  `UnavailableSecurityManagerException`; the Trivy job failed on Maven Central
+  HTTP 429 during dependency resolution. Do not merge the current PR while
+  these checks are red.
 - Source-code repairs to Nexus-derived EPL files require the user's exact
   authorization marker `REMOVE_LICENSE_BLOCK_EXPLICIT`; it has not been
   received in this conversation.
@@ -343,10 +344,14 @@ verified.
 - CI logs confirm three `RepositoryPrivilegeApiResourceTest` methods fail with
   `UnavailableSecurityManagerException`. This fixture does not bind a Shiro
   Subject after the production permission check was added.
-- CI logs also confirm Trivy cannot resolve tag `0.77.0`; the action tag is
-  `v0.77.0`. An original workflow contract was added and demonstrated RED,
-  then the version and missing-SARIF upload guard were fixed. The focused
-  automation contract passes.
+- CI logs first confirmed the invalid Trivy tag `0.77.0`; it is now
+  `v0.77.0`, and the SARIF upload checks for an existing report.
+- After that fix, Trivy reached Maven dependency resolution and failed on
+  Maven Central HTTP 429 for the first-party
+  `org.sonatype.nexus:lingote-repository-content:3.76.1-01` POM. The scan
+  workflow now installs the Maven reactor, uses Trivy's offline scan option
+  from `trivy.yaml`, and skips generated build directories. The updated
+  automation contract passes locally (10 tests).
 - Full local Python suite: 25 tests pass and the new OSGi contract fails as
   expected. `git diff --check` passes.
 
@@ -356,5 +361,6 @@ The required corrections to `feature.xml`, two POMs and the Java security test
 are EPL-1.0-derived. The exact `REMOVE_LICENSE_BLOCK_EXPLICIT` authorization
 has been requested and is pending. AWS access for the requested cluster
 verification is expired; permission to start `aws login` for
-`ClusterApiTunnel` is also pending. No image has been published and no
-cluster/DNS changes have been applied.
+`ClusterApiTunnel` is also pending. The updated scan configuration is not yet
+verified in CI. No image has been published and no cluster/DNS changes have
+been applied.
