@@ -640,3 +640,12 @@ both with and without development dependencies. The local Docker daemon became
 unavailable before the Maven-populated scan could be repeated. Do not mark the
 Trivy task complete or merge until the remote scan result and remaining alerts
 are reviewed.
+
+### Correction after run #29
+
+The Jetty pin to 9.4.63 is not published in the configured Maven Central
+repository. Both GitHub jobs failed resolving `org.eclipse.jetty:jetty-server:
+9.4.63`; the Trivy job therefore never started its scan. Reverted that pin.
+The CVE remains unresolved. Do not use the unpublished version or mark this
+scan green. A Maven Central-compatible fix or tested migration to a supported
+Jetty line is still required.
