@@ -81,6 +81,8 @@ class ContainerImageContractTest(unittest.TestCase):
         self.assertNotIn("DockerToken", script)
         self.assertIn('"forceBasicAuth": true', script)
         self.assertIn('"httpPort": 5000', script)
+        self.assertIn("/service/rest/v1/security/anonymous", script)
+        self.assertIn('"enabled": false', script)
 
     def test_registry_bootstrap_creates_missing_repository_after_nexus_is_ready(self):
         self.assertTrue(BOOTSTRAP.is_file(), "registry bootstrap script is missing")
@@ -199,6 +201,8 @@ class ContainerImageContractTest(unittest.TestCase):
         self.assertIn("format('main-{0}-{1}', github.run_number, github.sha)", content)
         self.assertIn("LINGOTE_REGISTRY=127.0.0.1:15000", content)
         self.assertIn("tests/docker_registry_runtime_test.py", content)
+        self.assertIn("/opt/lingote/bin/registry-bootstrap", content)
+        self.assertLess(content.index("/opt/lingote/bin/registry-bootstrap"), content.index("tests/docker_registry_runtime_test.py"))
         self.assertIn("refs/heads/main", content)
 
     def test_workflow_checks_the_registry_api_before_saving_the_image(self):

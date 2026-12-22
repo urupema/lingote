@@ -58,6 +58,19 @@ set_password "$NEXUS_ADMIN_PASSWORD"
 unset NEXUS_INITIAL_ADMIN_PASSWORD
 unset NEXUS_ADMIN_PASSWORD
 
+# Keep unauthenticated clients out of both REST and Docker endpoints. The
+# project-scoped Forja users are the only credentials used for Docker clients.
+request --request PUT \
+  --header 'Content-Type: application/json' \
+  --data-binary @- \
+  "$NEXUS_URL/service/rest/v1/security/anonymous" >/dev/null <<'JSON'
+{
+  "enabled": false,
+  "userId": "anonymous",
+  "realmName": "NexusAuthorizingRealm"
+}
+JSON
+
 repository_url="$NEXUS_URL/service/rest/v1/repositories/docker/hosted/lingote"
 status=$(curl --netrc-file "$netrc" --silent --show-error --max-time 10 \
   --output /dev/null --write-out '%{http_code}' "$repository_url")

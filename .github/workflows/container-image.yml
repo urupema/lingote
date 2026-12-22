@@ -85,6 +85,8 @@ jobs:
           fi
           docker exec lingote-smoke test "$(docker exec lingote-smoke id -u)" = 200
           admin_password=$(docker exec lingote-smoke cat /lingote-data/admin.password)
+          docker exec --env-file <(printf 'NEXUS_URL=http://127.0.0.1:8081\nNEXUS_INITIAL_ADMIN_PASSWORD=%s\nNEXUS_ADMIN_PASSWORD=%s\n' "$admin_password" "$admin_password") \
+            lingote-smoke /opt/lingote/bin/registry-bootstrap
           LINGOTE_RUNTIME_URL=http://127.0.0.1:18081 \
           LINGOTE_REGISTRY=127.0.0.1:15000 \
           NEXUS_ADMIN_PASSWORD="$admin_password" \

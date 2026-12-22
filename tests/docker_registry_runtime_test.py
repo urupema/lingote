@@ -52,18 +52,7 @@ class DockerRegistryRuntimeTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         status, _, body = call("GET", f"{URL}/service/rest/v1/repositories/docker/hosted/{REPOSITORY}")
-        if status == 404:
-            status, _, body = call("POST", f"{URL}/service/rest/v1/repositories/docker/hosted", {
-                "name": REPOSITORY,
-                "online": True,
-                "storage": {"blobStoreName": "default", "strictContentTypeValidation": True, "writePolicy": "ALLOW"},
-                "docker": {"v1Enabled": False, "forceBasicAuth": True, "httpPort": 5000},
-            })
-            assert status == 201, f"create docker hosted repository: {status} {body[:300]!r}"
-        else:
-            assert status == 200, f"read docker hosted repository: {status} {body[:300]!r}"
-        call("PUT", f"{URL}/service/rest/v1/security/anonymous",
-             {"enabled": False, "userId": "anonymous", "realmName": "NexusAuthorizingRealm"})
+        assert status == 200, f"registry-bootstrap must create the hosted repository: {status} {body[:300]!r}"
 
     def test_ping_challenges_then_accepts_basic_credentials(self):
         status, headers, _ = call("GET", f"http://{REGISTRY}/v2/", user=None)
