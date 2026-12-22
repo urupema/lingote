@@ -163,6 +163,13 @@ class ContainerImageContractTest(unittest.TestCase):
         self.assertIn("refs/heads/main", content)
         self.assertIn("invalid ECR tag", content)
 
+    def test_workflow_publishes_main_pushes_with_a_commit_immutable_tag(self):
+        content = WORKFLOW.read_text()
+        self.assertRegex(content, r"(?ms)^  push:\n    branches: \[main\]")
+        self.assertIn("github.event_name == 'push'", content)
+        self.assertIn("format('main-{0}', github.sha)", content)
+        self.assertIn("refs/heads/main", content)
+
     def test_workflow_checks_the_registry_api_before_saving_the_image(self):
         content = WORKFLOW.read_text()
         self.assertIn("/service/rest/v1/status", content)

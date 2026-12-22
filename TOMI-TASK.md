@@ -511,3 +511,21 @@ Compose is a single-instance local setup using embedded H2. Port 5000 is mapped
 but Docker pushes require a Docker hosted repository to be configured first.
 This is not an active/active deployment. Container workflow and bootstrap
 changes were already present in the worktree and were included with this task.
+
+## Handoff — publish main images to ECR
+
+Changed `container-image.yml` so every push to `main` builds and REST-smoke-tests
+the image, then publishes it to the existing Lingote ECR repository as the
+immutable tag `main-<full commit SHA>`. Manual `workflow_dispatch` publication
+remains available. The OIDC push role already trusts only `main` of
+`urupema/lingote`.
+
+RED: the new contract test failed because the workflow had no `push` trigger.
+GREEN: `python3 -m unittest tests.container_image_contract_test -v` — 15 passed;
+workflow YAML parsed and `git diff --check` passed.
+
+This only makes a built image available in ECR. The runtime in this commit does
+not implement Docker Registry v2: local Lingote 3.76.1-01 has no `DockerToken`
+realm or Docker repository endpoint. The bootstrap script's mock tests are not
+evidence of registry support. Automatic rollout to `ciagsaude-work01` still
+needs its deployment channel; do not claim push/pull or restart behavior yet.

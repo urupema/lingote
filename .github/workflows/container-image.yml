@@ -1,10 +1,12 @@
 name: Container image
 
 # Builds and smoke-checks the packaging-only OCI image from the assembled
-# distribution ZIP on release. A manual dispatch on main also publishes the
-# selected immutable release tag to the Lingote ECR repository.
+# distribution ZIP on release and every push to main. Main commits are published
+# to ECR under immutable main-<commit SHA> tags.
 
 on:
+  push:
+    branches: [main]
   release:
     types: [published]
   workflow_dispatch:
@@ -54,7 +56,7 @@ jobs:
 
       - name: Build image
         env:
-          TAG: ${{ github.event.release.tag_name || inputs.image_tag }}
+          TAG: ${{ github.event_name == 'push' && format('main-{0}', github.sha) || (github.event_name == 'release' && github.event.release.tag_name) || inputs.image_tag }}
         run: |
           if [[ ! "$TAG" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$ ]]; then
             echo 'invalid ECR tag' >&2
@@ -85,20 +87,20 @@ jobs:
           docker save "lingote-nexus-oss:${TAG}" | gzip > lingote-nexus-oss-image.tar.gz
 
       - name: Configure AWS credentials
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
           role-to-assume: arn:aws:iam::601624395540:role/urupema-lingote-push
           aws-region: sa-east-1
 
       - name: Log in to ECR
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         run: aws ecr get-login-password --region sa-east-1 | docker login --username AWS --password-stdin 601624395540.dkr.ecr.sa-east-1.amazonaws.com
 
       - name: Publish verified release image
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         env:
-          TAG: ${{ inputs.image_tag }}
+          TAG: ${{ github.event_name == 'push' && format('main-{0}', github.sha) || inputs.image_tag }}
         run: |
           image="601624395540.dkr.ecr.sa-east-1.amazonaws.com/lingote:${TAG}"
           docker tag "lingote-nexus-oss:${TAG}" "$image"
