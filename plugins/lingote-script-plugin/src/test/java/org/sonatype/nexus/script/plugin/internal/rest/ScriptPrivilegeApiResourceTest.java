@@ -33,6 +33,10 @@ import org.sonatype.nexus.security.privilege.PrivilegeDescriptor;
 import org.sonatype.nexus.security.privilege.WildcardPrivilegeDescriptor;
 import org.sonatype.nexus.security.privilege.rest.PrivilegeAction;
 
+import org.apache.shiro.authz.Permission;
+import org.apache.shiro.subject.Subject;
+import org.apache.shiro.util.ThreadContext;
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.mockito.ArgumentCaptor;
@@ -41,8 +45,10 @@ import org.mockito.Mock;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.CoreMatchers.notNullValue;
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.junit.Assert.fail;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.sonatype.nexus.script.plugin.internal.rest.ApiPrivilegeScript.SCRIPT_KEY;
@@ -60,6 +66,9 @@ public class ScriptPrivilegeApiResourceTest
   @Mock
   private ScriptManager scriptManager;
 
+  @Mock
+  private Subject subject;
+
   private ScriptPrivilegeApiResource underTest;
 
   @Before
@@ -74,6 +83,14 @@ public class ScriptPrivilegeApiResourceTest
     privilegeDescriptors.put(ScriptPrivilegeDescriptor.TYPE, new ScriptPrivilegeDescriptor(scriptManager, false));
 
     underTest = new ScriptPrivilegeApiResource(securitySystem, privilegeDescriptors);
+
+    when(subject.isPermitted(any(Permission.class))).thenReturn(true);
+    ThreadContext.bind(subject);
+  }
+
+  @After
+  public void tearDown() {
+    ThreadContext.unbindSubject();
   }
 
   @Test
@@ -139,6 +156,29 @@ public class ScriptPrivilegeApiResourceTest
     verify(authorizationManager).updatePrivilegeByName(argument.capture());
     assertPrivilege(argument.getValue(), "priv", "newdescription", SCRIPT_KEY, "newScriptName", ACTIONS_KEY,
         "run");
+  }
+
+  @Test
+  public void testUpdatePrivilege_scriptPermissionBeyondCallerRejected() {
+    Privilege priv = createPrivilege("script", "priv", "privdesc", false, SCRIPT_KEY, "scriptName", ACTIONS_KEY,
+        "read,run");
+    when(authorizationManager.getPrivilegeByName("priv")).thenReturn(priv);
+    when(subject.isPermitted(any(Permission.class))).thenReturn(false);
+
+    ApiPrivilegeScriptRequest apiPrivilege = new ApiPrivilegeScriptRequest("priv", "newdescription", "newScriptName",
+        Collections.singletonList(PrivilegeAction.RUN));
+
+    try {
+      underTest.updatePrivilege("priv", apiPrivilege);
+      fail("Should have rejected granting permissions the caller does not hold.");
+    }
+    catch (WebApplicationMessageException e) {
+      assertThat(e.getResponse().getStatus(), is(403));
+      assertThat(e.getResponse().getMediaType(), is(MediaType.APPLICATION_JSON_TYPE));
+    }
+
+    verify(authorizationManager, never()).updatePrivilegeByName(any());
+    assertPrivilege(priv, "priv", "privdesc", SCRIPT_KEY, "scriptName", ACTIONS_KEY, "read,run");
   }
 
   private void assertPrivilege(Privilege privilege,

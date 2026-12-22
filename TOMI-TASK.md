@@ -467,3 +467,20 @@ baseline or dependency remediation.
   and IAM apply. The cluster workload, Nexus Docker hosted repository setup,
   SOPS credentials, Gateway/DNS, Forja production configuration and real
   Docker login/push/pull are not yet implemented or verified.
+
+## Handoff — CI script privilege fixture
+
+GitHub's 117-module build found one more existing fixture error:
+`ScriptPrivilegeApiResourceTest.testUpdatePrivilege_script` called the
+production permission check without a Shiro subject. Reproduced locally before
+editing: 4 tests ran, 1 error with `UnavailableSecurityManagerException`.
+
+Bound a mocked subject for the fixture lifetime and unbound it in `@After`,
+then added an unauthorized script privilege regression. A caller that lacks the
+proposed permission receives 403, and the privilege definition remains
+unchanged. Verification:
+
+- `./mvnw --batch-mode --no-transfer-progress -o -Dpublic -pl
+  plugins/lingote-script-plugin test -Dtest=ScriptPrivilegeApiResourceTest` —
+  5 passed.
+- The full 117-module CI build must be rerun on the pushed commit.
