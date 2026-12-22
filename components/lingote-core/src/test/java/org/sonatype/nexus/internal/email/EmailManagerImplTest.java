@@ -20,6 +20,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 
 import org.sonatype.goodies.testsupport.TestSupport;
+import org.sonatype.nexus.capability.CapabilityRegistry;
 import org.sonatype.nexus.common.event.EventManager;
 import org.sonatype.nexus.crypto.secrets.Secret;
 import org.sonatype.nexus.crypto.secrets.SecretsService;
@@ -28,6 +29,7 @@ import org.sonatype.nexus.security.UserIdHelper;
 import org.sonatype.nexus.ssl.TrustStore;
 
 import org.apache.commons.mail.Email;
+import org.apache.commons.mail.EmailException;
 import org.apache.commons.mail.SimpleEmail;
 import org.mockito.MockedStatic;
 
@@ -252,5 +254,49 @@ public class EmailManagerImplTest
     assertThat(retrievedConfig.isSslOnConnectEnabled(), is(true));
     assertThat(retrievedConfig.isSslCheckServerIdentityEnabled(), is(true));
     assertThat(retrievedConfig.isNexusTrustStoreEnabled(), is(false));
+  }
+
+  private EmailConfigurationData smtpConfig(final String host, final int port) {
+    EmailConfigurationData config = new EmailConfigurationData();
+    config.setEnabled(true);
+    config.setHost(host);
+    config.setPort(port);
+    config.setFromAddress("noreply@example.com");
+    return config;
+  }
+
+  private void storeSmtpConfig(final String host, final int port) {
+    CapabilityRegistry registry = mock(CapabilityRegistry.class);
+    when(capabilityRegistryProvider.get()).thenReturn(registry);
+    EmailConfigurationData stored = smtpConfig(host, port);
+    when(emailConfigurationStore.load()).thenReturn(stored);
+  }
+
+  @Test
+  public void testSendVerificationRejectsUnconfiguredHost() {
+    storeSmtpConfig("127.0.0.1", 1);
+
+    EmailException e = assertThrows(EmailException.class,
+        () -> emailManager.sendVerification(smtpConfig("169.254.169.254", 80), PASSWORD_PLACEHOLDER, "a@example.com"));
+    assertThat(e.getMessage(), containsString("configured SMTP server"));
+  }
+
+  @Test
+  public void testSendVerificationRejectsUnconfiguredPort() {
+    storeSmtpConfig("127.0.0.1", 1);
+
+    EmailException e = assertThrows(EmailException.class,
+        () -> emailManager.sendVerification(smtpConfig("127.0.0.1", 6379), "pw", "a@example.com"));
+    assertThat(e.getMessage(), containsString("configured SMTP server"));
+  }
+
+  @Test
+  public void testSendVerificationAllowsConfiguredServer() {
+    storeSmtpConfig("127.0.0.1", 1);
+
+    // reaches the (unreachable) configured server: fails on connect, not on the destination guard
+    EmailException e = assertThrows(EmailException.class,
+        () -> emailManager.sendVerification(smtpConfig("127.0.0.1", 1), "a@example.com"));
+    assertThat(e.getMessage(), not(containsString("configured SMTP server")));
   }
 }

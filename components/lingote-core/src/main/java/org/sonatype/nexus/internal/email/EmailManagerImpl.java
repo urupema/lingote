@@ -245,6 +245,7 @@ public class EmailManagerImpl
       throws EmailException
   {
     checkNotNull(configuration);
+    checkConfiguredDestination(configuration);
     Email mail = createVerificationEmail(address);
     if (PASSWORD_PLACEHOLDER.equals(password)) {
       mail = apply(configuration, mail, getPassword(getConfigurationInternal()));
@@ -260,9 +261,26 @@ public class EmailManagerImpl
       throws EmailException
   {
     checkNotNull(configuration);
+    checkConfiguredDestination(configuration);
     Email mail = createVerificationEmail(address);
     mail = apply(configuration, mail, getPassword(configuration));
     sendMail(mail);
+  }
+
+  /**
+   * Verification may only connect to the persisted SMTP server; this prevents the verification
+   * endpoint from being used to reach arbitrary hosts/ports (SSRF, CVE-2026-17597).
+   */
+  private void checkConfiguredDestination(final EmailConfiguration candidate) throws EmailException {
+    EmailConfiguration configured = getConfigurationInternal();
+    String host = Strings.nullToEmpty(candidate.getHost()).trim();
+    if (host.isEmpty()
+        || !host.equalsIgnoreCase(Strings.nullToEmpty(configured.getHost()).trim())
+        || candidate.getPort() != configured.getPort()) {
+      log.warn("Rejected email verification to unconfigured destination {}:{}", host, candidate.getPort());
+      throw new EmailException("Verification is only allowed against the configured SMTP server; save the settings first",
+          new IllegalArgumentException("Unconfigured SMTP destination"));
+    }
   }
 
   private Email createVerificationEmail(final String address) throws EmailException {
