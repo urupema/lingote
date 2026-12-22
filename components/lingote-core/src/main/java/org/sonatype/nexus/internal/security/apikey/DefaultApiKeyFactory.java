@@ -12,8 +12,7 @@
  */
 package org.sonatype.nexus.internal.security.apikey;
 
-import java.math.BigInteger;
-import java.nio.charset.StandardCharsets;
+import java.nio.ByteBuffer;
 import java.util.UUID;
 
 import javax.inject.Inject;
@@ -27,6 +26,7 @@ import org.sonatype.nexus.security.authc.apikey.ApiKeyFactory;
 import org.apache.shiro.subject.PrincipalCollection;
 
 import static com.google.common.base.Preconditions.checkNotNull;
+import static com.google.common.base.Preconditions.checkState;
 
 /**
  * Default {@link ApiKeyFactory} that creates random UUID.
@@ -46,11 +46,22 @@ public class DefaultApiKeyFactory
     this.randomBytesGenerator = checkNotNull(randomBytesGenerator);
   }
 
+  /**
+   * Number of random bytes per key (128 bits, 122 of which remain after setting UUID version/variant).
+   */
+  private static final int KEY_BYTES = 16;
+
+  /**
+   * Generates a version 4 (random) UUID entirely from the injected secure random source. The key is not
+   * derived from the principal so it cannot be predicted from user identity (CVE-2026-11403).
+   */
   @Override
   public char[] makeApiKey(final PrincipalCollection principals) {
-    final String salt = new BigInteger(randomBytesGenerator.generate(4)).toString(32);
-    final byte[] code = ("~nexus~default~" + principals + salt).getBytes(StandardCharsets.UTF_8);
-    final String apiKey = UUID.nameUUIDFromBytes(code).toString();
-    return apiKey.toCharArray();
+    final byte[] bytes = checkNotNull(randomBytesGenerator.generate(KEY_BYTES));
+    checkState(bytes.length == KEY_BYTES, "Expected %s random bytes", KEY_BYTES);
+    bytes[6] = (byte) ((bytes[6] & 0x0f) | 0x40); // version 4
+    bytes[8] = (byte) ((bytes[8] & 0x3f) | 0x80); // IETF variant
+    final ByteBuffer buffer = ByteBuffer.wrap(bytes);
+    return new UUID(buffer.getLong(), buffer.getLong()).toString().toCharArray();
   }
 }
