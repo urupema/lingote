@@ -679,3 +679,15 @@ passed. The remote full build rerun still has no result; Trivy remains red.
   logging bundles. Docker is unavailable here, so an actual container startup
   smoke test could not be run. GitHub Trivy has not rerun yet; keep merge
   blocked until its findings are reviewed.
+
+### GitHub run #33 correction
+
+- Run #33's Trivy scan failed after it uploaded SARIF; policy and ignore
+  settings stayed unchanged.
+- The build failed in two `TaskLogCleanupTest` cases because the OSGi API was
+  declared `provided` by task-logging and did not reach the downstream test
+  runtime. Reproduced locally, changed `osgi.core` to a transitive compile
+  dependency, and verified the 25-module task-logging consumer reactor:
+  BUILD SUCCESS, 33 task-logging tests plus the cleanup plugin tests passed.
+- Push the dependency-scope fix and rerun both PR checks. The PR cannot merge
+  while Trivy is red.
