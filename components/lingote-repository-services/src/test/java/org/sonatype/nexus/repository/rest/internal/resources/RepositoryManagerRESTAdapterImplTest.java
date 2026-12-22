@@ -272,6 +272,35 @@ public class RepositoryManagerRESTAdapterImplTest
   }
 
   @Test
+  public void getRepository_directMemberDeniedDespiteReadableContainingGroup() {
+    configurePermissions(repository, false);
+    configurePermissions(groupRepository, true);
+
+    try {
+      underTest.getRepository(REPOSITORY_NAME);
+      fail(); //should have thrown exception
+    }
+    catch (WebApplicationException e) {
+      assertThat(e.getResponse().getStatus(), is(403));
+    }
+  }
+
+  @Test
+  public void getRepository_directMemberReadOrBrowseAllowed() {
+    configurePermissions(repository, true);
+    configurePermissions(groupRepository, false);
+
+    assertThat(underTest.getRepository(REPOSITORY_NAME), is(repository));
+  }
+
+  @Test
+  public void getRepository_groupItselfAllowed() {
+    configurePermissions(groupRepository, true);
+
+    assertThat(underTest.getRepository(REPOSITORY_GROUP_NAME), is(groupRepository));
+  }
+
+  @Test
   public void getRepositories() {
     when(repositoryPermissionChecker.userCanBrowseRepositories(configuration, configuration2, configuration3))
         .thenReturn(asList(configuration, configuration2));

@@ -62,7 +62,7 @@ public class RepositoriesResource
   @Path("/{repositoryName}")
   public RepositoryXO getRepository(@PathParam("repositoryName") final String repositoryName) {
     return RepositoryXO.fromRepository(
-            repositoryManagerRESTAdapter.getReadableRepository(repositoryName),
+            repositoryManagerRESTAdapter.getRepository(repositoryName),
             repositoryManagerRESTAdapter.getRepositorySize(repositoryName).orElse(null));
   }
 }
