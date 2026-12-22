@@ -15,14 +15,16 @@ package ch.qos.logback.access.jetty;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.util.Collections;
 import java.util.List;
 
 import org.sonatype.goodies.testsupport.TestSupport;
 
+import java.net.InetSocketAddress;
+
 import org.eclipse.jetty.http.HttpFields;
-import org.eclipse.jetty.http.MetaData;
-import org.eclipse.jetty.server.HttpChannel;
+import org.eclipse.jetty.http.HttpHeader;
+import org.eclipse.jetty.http.HttpURI;
+import org.eclipse.jetty.server.ConnectionMetaData;
 import org.eclipse.jetty.server.Request;
 import org.eclipse.jetty.server.Response;
 import org.junit.Test;
@@ -34,7 +36,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * Characterizes the request.log line written by the Jetty 9 request log configured from logback-access.xml.
+ * Characterizes the request.log line written by the Jetty 12 request log configured from logback-access.xml.
  */
 public class RequestLogImpl2Test
     extends TestSupport
@@ -58,35 +60,28 @@ public class RequestLogImpl2Test
         "  <appender-ref ref=\"request.logfile\"/>\n" +
         "</configuration>\n").getBytes(StandardCharsets.UTF_8));
 
+    ConnectionMetaData connection = mock(ConnectionMetaData.class);
+    when(connection.getRemoteSocketAddress()).thenReturn(new InetSocketAddress("10.0.0.7", 40000));
+    when(connection.getProtocol()).thenReturn("HTTP/1.1");
+
     Request request = mock(Request.class);
-    when(request.getRemoteHost()).thenReturn("10.0.0.7");
+    when(request.getConnectionMetaData()).thenReturn(connection);
     when(request.getAttribute("nexus.user.id")).thenReturn("admin");
     when(request.getMethod()).thenReturn("GET");
-    when(request.getRequestURI()).thenReturn("/repository/maven/a.jar");
-    when(request.getQueryString()).thenReturn("x=1");
-    when(request.getProtocol()).thenReturn("HTTP/1.1");
-    when(request.getHeader("Content-Length")).thenReturn(null);
-    when(request.getHeader("User-Agent")).thenReturn("curl/8");
-    when(request.getHeaderNames()).thenReturn(Collections.enumeration(Collections.singletonList("User-Agent")));
-    when(request.getParameterNames()).thenReturn(Collections.emptyEnumeration());
-    when(request.getAttributeNames()).thenReturn(Collections.enumeration(Collections.singletonList("nexus.user.id")));
-    when(request.getTimeStamp()).thenReturn(System.currentTimeMillis());
+    when(request.getHttpURI()).thenReturn(HttpURI.from("http://localhost:8081/repository/maven/a.jar?x=1"));
+    when(request.getHeaders()).thenReturn(HttpFields.build().put(HttpHeader.USER_AGENT, "curl/8"));
+    when(request.getBeginNanoTime()).thenReturn(System.nanoTime());
 
     Response response = mock(Response.class);
-    HttpChannel channel = mock(HttpChannel.class);
-    MetaData.Response committed = mock(MetaData.Response.class);
-    when(committed.getStatus()).thenReturn(200);
-    when(response.getCommittedMetaData()).thenReturn(committed);
-    when(response.getHttpFields()).thenReturn(new HttpFields());
-    when(response.getHttpChannel()).thenReturn(channel);
-    when(channel.getBytesWritten()).thenReturn(1234L);
+    when(response.getStatus()).thenReturn(200);
+    when(response.getRequest()).thenReturn(request);
 
     RequestLogImpl2 requestLog = new RequestLogImpl2();
     requestLog.setFileName(config.getAbsolutePath());
     requestLog.setQuiet(true);
     requestLog.start();
     try {
-      requestLog.log(request, response);
+      requestLog.log(request, response, 1234L);
     }
     finally {
       requestLog.stop();

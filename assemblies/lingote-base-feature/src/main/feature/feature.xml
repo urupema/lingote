@@ -56,6 +56,18 @@
     Relax Prometheus client import constraints so we can use latest release of dropwizard/codahale metrics
     -->
     <bundle>wrap:${mvn:simpleclient_dropwizard}$overwrite=merge&amp;Import-Package=com.codahale.metrics*,*</bundle>
+    <bundle>wrap:${mvn:simpleclient_servlet}$overwrite=merge&amp;Import-Package=javax.servlet;version="[3,5)",javax.servlet.http;version="[3,5)",*</bundle>
+    <bundle>wrap:${mvn:metrics-servlet}$overwrite=merge&amp;Import-Package=javax.servlet;version="[3,5)",javax.servlet.http;version="[3,5)",*</bundle>
+    <bundle>wrap:${mvn:metrics-servlets}$overwrite=merge&amp;Import-Package=javax.servlet;version="[3,5)",javax.servlet.http;version="[3,5)",com.papertrail.profiler;resolution:=optional,*</bundle>
+    <bundle>${mvn:jackson-annotations}</bundle>
+    <bundle>${mvn:jackson-core}</bundle>
+    <bundle>${mvn:jackson-datatype-joda}</bundle>
+    <bundle>${mvn:joda-time}</bundle>
+    <bundle>${mvn:metrics-healthchecks}</bundle>
+    <bundle>${mvn:metrics-json}</bundle>
+    <bundle>${mvn:metrics-jvm}</bundle>
+    <bundle>${mvn:simpleclient_common}</bundle>
+    <bundle>${mvn:snakeyaml}</bundle>
 
     <!--
     Relax Swagger import constraints so we can use latest release of Guava, and make use of Reflections optional

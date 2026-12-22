@@ -31,9 +31,10 @@ import org.sonatype.nexus.bootstrap.internal.ShutdownHelper;
 
 import org.eclipse.jetty.server.Server;
 import org.eclipse.jetty.server.handler.ContextHandler;
-import org.eclipse.jetty.server.handler.ContextHandler.Context;
 import org.eclipse.jetty.util.component.LifeCycle;
 import org.eclipse.jetty.util.resource.Resource;
+import org.eclipse.jetty.util.resource.ResourceFactory;
+import org.eclipse.jetty.util.resource.URLResourceFactory;
 import org.eclipse.jetty.xml.XmlConfiguration;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -46,6 +47,14 @@ import org.slf4j.LoggerFactory;
 public class JettyServer
 {
   private static final Logger log = LoggerFactory.getLogger(JettyServer.class);
+
+  static {
+    // Jetty 12 may see the OSGi bundle URL for its own resource class and
+    // register PathResourceFactory for `bundle`. That provider expects a NIO
+    // filesystem and fails with FileSystemNotFoundException for bundle URLs.
+    // OSGi owns this protocol, so resource access must go through URL handlers.
+    ResourceFactory.registerResourceFactory("bundle", new URLResourceFactory());
+  }
 
   private final ClassLoader classLoader;
 
@@ -148,7 +157,8 @@ public class JettyServer
     // For all arguments, load properties or parse XMLs
     XmlConfiguration last = null;
     for (String arg : args) {
-      URL url = Resource.newResource(arg).getURL();
+      Resource resource = ResourceFactory.root().newResource(arg);
+      URL url = resource.getURI().toURL();
 
       if (url.getFile().toLowerCase(Locale.ENGLISH).endsWith(".properties")) {
         log.info("Loading properties: {}", url);
@@ -158,7 +168,7 @@ public class JettyServer
       else {
         log.info("Applying configuration: {}", url);
 
-        XmlConfiguration configuration = new XmlConfiguration(url);
+        XmlConfiguration configuration = new XmlConfiguration(resource);
         if (last != null) {
           configuration.getIdMap().putAll(last.getIdMap());
         }
@@ -340,12 +350,9 @@ public class JettyServer
     private static void logStartupBanner(Server server) {
       Object banner = null;
 
-      ContextHandler contextHandler = server.getChildHandlerByClass(ContextHandler.class);
+      ContextHandler contextHandler = server.getDescendant(ContextHandler.class);
       if (contextHandler != null) {
-        Context context = contextHandler.getServletContext();
-        if (context != null) {
-          banner = context.getAttribute("nexus-banner");
-        }
+        banner = contextHandler.getContext().getAttribute("nexus-banner");
       }
 
       StringBuilder buf = new StringBuilder();

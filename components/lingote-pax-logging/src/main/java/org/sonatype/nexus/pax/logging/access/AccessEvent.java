@@ -12,11 +12,13 @@
  */
 package org.sonatype.nexus.pax.logging.access;
 
+import org.eclipse.jetty.http.HttpURI;
 import org.eclipse.jetty.server.Request;
 import org.eclipse.jetty.server.Response;
+import org.eclipse.jetty.util.NanoTime;
 
 /**
- * Snapshot of one completed Jetty 9 request, taken when the request log is written.
+ * Snapshot of one completed Jetty 12 request, taken when the request log is written.
  *
  * @since 3.0
  */
@@ -28,18 +30,21 @@ public class AccessEvent
 
   private final long timeStamp;
 
+  private final long elapsedTime;
+
   private final String threadName;
 
   private final int statusCode;
 
   private final long bytesSent;
 
-  public AccessEvent(final Request request, final Response response) {
+  public AccessEvent(final Request request, final Response response, final long bytesSent) {
     this.request = request;
     this.timeStamp = System.currentTimeMillis();
+    this.elapsedTime = NanoTime.millisSince(request.getBeginNanoTime());
     this.threadName = Thread.currentThread().getName();
-    this.statusCode = response.getCommittedMetaData().getStatus();
-    this.bytesSent = response.getHttpChannel().getBytesWritten();
+    this.statusCode = response.getStatus();
+    this.bytesSent = bytesSent;
   }
 
   public long getTimeStamp() {
@@ -51,17 +56,16 @@ public class AccessEvent
   }
 
   public String getRemoteHost() {
-    return orNa(request.getRemoteHost());
+    return orNa(Request.getRemoteAddr(request));
   }
 
   public String getRequestURL() {
-    String query = request.getQueryString();
-    return request.getMethod() + " " + request.getRequestURI() + (query == null ? "" : "?" + query) + " "
-        + request.getProtocol();
+    HttpURI uri = request.getHttpURI();
+    return request.getMethod() + " " + uri.getPathQuery() + " " + request.getConnectionMetaData().getProtocol();
   }
 
   public String getRequestHeader(final String name) {
-    return orNa(name == null ? null : request.getHeader(name));
+    return orNa(name == null ? null : request.getHeaders().get(name));
   }
 
   public String getAttribute(final String name) {
@@ -78,7 +82,7 @@ public class AccessEvent
   }
 
   public long getElapsedTime() {
-    return timeStamp - request.getTimeStamp();
+    return elapsedTime;
   }
 
   private static String orNa(final String value) {

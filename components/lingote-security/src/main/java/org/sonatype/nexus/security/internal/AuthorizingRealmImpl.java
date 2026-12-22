@@ -32,7 +32,6 @@ import org.apache.shiro.authc.credential.HashedCredentialsMatcher;
 import org.apache.shiro.authz.AuthorizationException;
 import org.apache.shiro.authz.AuthorizationInfo;
 import org.apache.shiro.authz.SimpleAuthorizationInfo;
-import org.apache.shiro.crypto.hash.Sha1Hash;
 import org.apache.shiro.mgt.RealmSecurityManager;
 import org.apache.shiro.realm.AuthorizingRealm;
 import org.apache.shiro.realm.Realm;
@@ -72,7 +71,7 @@ public class AuthorizingRealmImpl
     this.userManager = userManager;
     this.userManagerMap = userManagerMap;
     HashedCredentialsMatcher credentialsMatcher = new HashedCredentialsMatcher();
-    credentialsMatcher.setHashAlgorithmName(Sha1Hash.ALGORITHM_NAME);
+    credentialsMatcher.setHashAlgorithmName("SHA-1");
     setCredentialsMatcher(credentialsMatcher);
     setName(NAME);
     setAuthenticationCachingEnabled(false); // we authz only, no authc done by this realm

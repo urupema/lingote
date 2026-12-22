@@ -13,6 +13,7 @@
 package ch.qos.logback.access.jetty;
 
 import java.io.File;
+import java.util.EventListener;
 import java.util.Iterator;
 
 import org.sonatype.nexus.pax.logging.access.AccessConfigurator;
@@ -31,7 +32,7 @@ import org.eclipse.jetty.server.Response;
 import org.eclipse.jetty.util.component.LifeCycle;
 
 /**
- * Jetty 9 request log configured from logback-access.xml. Keeps the class name referenced by jetty-requestlog.xml;
+ * Jetty 12 request log configured from logback-access.xml. Keeps the class name referenced by jetty-requestlog.xml;
  * logback-access 2.x only supports Jakarta servlet containers.
  *
  * @since 3.0
@@ -56,7 +57,11 @@ public class RequestLogImpl2
 
   @Override
   public void log(final Request request, final Response response) {
-    appenders.appendLoopOnAppenders(new AccessEvent(request, response));
+    log(request, response, Response.getContentBytesWritten(response));
+  }
+
+  void log(final Request request, final Response response, final long bytesSent) {
+    appenders.appendLoopOnAppenders(new AccessEvent(request, response, bytesSent));
   }
 
   @Override
@@ -114,13 +119,14 @@ public class RequestLogImpl2
   }
 
   @Override
-  public void addLifeCycleListener(final LifeCycle.Listener listener) {
-    // listeners are not used by RequestLogHandler
+  public boolean addEventListener(final EventListener listener) {
+    // listeners are not used by the server request log
+    return false;
   }
 
   @Override
-  public void removeLifeCycleListener(final LifeCycle.Listener listener) {
-    // listeners are not used by RequestLogHandler
+  public boolean removeEventListener(final EventListener listener) {
+    return false;
   }
 
   @Override

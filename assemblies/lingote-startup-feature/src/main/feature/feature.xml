@@ -17,9 +17,12 @@
   <feature name="${project.artifactId}">
     <bundle start-level="9">${mvn:lingote-pax-logging}</bundle>
 
+    <!-- The generated dependency list omits jetty-util although jetty-jmx imports its packages. -->
+    <bundle start-level="8">mvn:org.eclipse.jetty/jetty-util/12.1.16</bundle>
+
     <!--
-    Add slf4j to dependencies of Jetty
+    Jetty 12 EE webapp bundles resolve ServiceLoader providers through SPI Fly; start it before Jetty classes load.
     -->
-    <bundle>wrap:${mvn:jetty-util}$overwrite=merge&amp;Import-Package=org.slf4j,*</bundle>
+    <bundle start-level="8">${mvn:org.apache.aries.spifly.dynamic.bundle}</bundle>
   </feature>
 </features>

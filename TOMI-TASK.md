@@ -707,3 +707,117 @@ passed. The remote full build rerun still has no result; Trivy remains red.
 - No narrow compatible fix exists; no code changed. Next slices: Jakarta +
   Jetty 12 + pax-web/Karaf migration, then Shiro 2/3 with a `$shiro1$`
   hash-compatibility test first. Merge remains blocked.
+
+## Shiro 2.2.1 migration and current scan (2026-12-22)
+
+- Started from the existing `$shiro1$` password tests. With Shiro 2.2.1 forced,
+  they first failed on the removed `DefaultHashService` setters and the
+  excluded `shiro-crypto-hash` module. Removed the obsolete wildcard Shiro
+  module exclusion and moved hash configuration to the 2.2 request API.
+- Added a `NexusPasswordService` request override to keep 1,024 SHA-512
+  iterations and `Shiro1CryptFormat`; the hash tests verify both the stored
+  format and round-trip. Replaced old SHA-1/MD5 services with `SimpleHash`
+  comparisons and moved the removed Shiro classes to their 2.x equivalents.
+- The full security module passed: 372 tests, 0 failures, 1 skipped. After
+  adding the encrypted-format test, the crypto/security reactor passed 373
+  tests, 0 failures, 1 skipped. `clean install -Dpublic -DskipTests` passed
+  the 118-module reactor with Shiro 2.2.1.
+- Trivy 0.77.0 then found Shiro's transitive `bcprov-jdk18on` still at 1.84
+  in the assembled feature despite the older Bouncy Castle family being pinned
+  at 1.87. Added root dependency management for `bcprov-jdk18on`; the feature
+  dependency tree now resolves 1.87. Local vuln scan fell 636 → 542 → 354.
+- Remaining vulnerability findings: Shiro 2.2.1 (282 across `shiro-core`,
+  `shiro-guice`: CVE-2026-56130 in core/web and CVE-2026-56091 in guice,
+  with Trivy listing 3.0.0 as the fix) and Jetty 9.4.58 (72). Shiro 3.0.2
+  still requires the Jakarta migration; Jetty needs a supported Pax Web line.
+  Full local Trivy policy scan: 354 vulnerabilities, 0 misconfigurations,
+  0 secrets. The scan gate remains red.
+- GitHub run #35 is for the earlier `dca7f5b7d5` head: build passed and Trivy
+  failed. These Shiro/Bouncy Castle changes are uncommitted and not on GitHub
+  yet; rerun CI after pushing them.
+
+## Jakarta platform migration evaluation (2026-12-22)
+
+- Target versions exist on Maven Central: Karaf 4.5.0, Pax Web 11.1.4,
+  Shiro 3.0.2, guice-servlet 7.0.0. JDK 21 is at
+  `~/.sdkman/candidates/java/21.0.8-tem`.
+- Lingote does not use Pax Web for HTTP. It embeds Jetty 9.4.58 directly
+  (`assemblies/lingote-startup-feature`, `buildsupport/jetty`), with
+  `javax.servlet-api` 3.1.0.
+- Runtime blocker for the uncommitted Shiro 2.2.1 slice: the Jetty 9.4.58
+  server/servlet/security/webapp bundles import `javax.servlet` `[3.1.0,4)`,
+  while `shiro-web` 2.2.1 imports `[4.0,5)`. Supplying servlet API 4 would
+  leave Jetty unresolved, so this slice cannot start in OSGi and must not
+  merge as-is.
+- Shiro modules import each other at `[2,3)`, so you can't put core on 3.x
+  and leave web/guice on 2.x.
+- Shiro 3.0.2: `shiro-web` imports `jakarta.servlet` `[6.1,7)`; `shiro-guice`
+  imports Guice `[7,8)` and `jakarta.inject` `[2,3)`. Guice 7 drops
+  `javax.inject`, which 1,217 source files use. The web layer adds 210
+  `javax.ws.rs` files (RESTEasy 3), 103 `javax.servlet` files, 25 guice-servlet
+  files and 15 files using the Jetty API.
+- Conclusion: Shiro 3 / Jetty 12 requires a coordinated `javax` → `jakarta`
+  migration across injection, servlet and JAX-RS, plus replacement of the
+  embedded Jetty stack. The user has explicitly authorized dependency
+  remediation before merge, so this migration is in scope and underway.
+  Keep PR #2 blocked until runtime, Trivy and CI gates are green.
+
+## Jakarta migration blocker: Eclipse Sisu (2026-12-22)
+
+- Lingote's component model depends on Eclipse Sisu: 96 source files import
+  `org.eclipse.sisu`, and 1,304 Java/Groovy files use `javax.inject`. The
+  managed version is `0.9.0.M3` (`buildsupport/guice/pom.xml`).
+- Maven Central metadata (fetched via curl): the newest Sisu is 1.1.2 and
+  the newest Guice is 7.0.0.
+- Inspected Sisu 1.1.2:
+  - Its manifest imports `javax.inject`, and its bytecode contains no
+    `jakarta/inject` reference.
+  - `javap` on `org.eclipse.sisu.space.QualifiedTypeVisitor` shows it scans
+    only `javax/inject/Qualifier`.
+  - Its own POM runs compatibility tests only up to Guice 6.
+  - Sisu 0.9.0.M3 imports `javax.inject` too and has no jakarta classes.
+- Effect: `shiro-guice` 3.0.x needs Guice `[7,8)` and `jakarta.inject`.
+  Guice 7 drops `javax.inject`, and no released Sisu can index or inject
+  `jakarta.inject` components. guice-servlet 7, needed for
+  `jakarta.servlet`, also needs Guice 7. The migration cannot proceed
+  without one of these:
+  1. A Sisu release that supports jakarta.inject and Guice 7. None exists.
+  2. Forking Sisu or replacing its index, locator and lifecycle.
+  3. Replacing `shiro-guice` (2 files: `NexusBundleModule`,
+     `WebSecurityModule`) and guice-servlet (25 files) with local code on
+     Guice 6. Shiro 3 web would still need `jakarta.servlet` 6.1, which
+     means Jetty 12 ee10 and migrating 103 servlet files and 210 JAX-RS files
+     (RESTEasy 3 → 6/7).
+- Neither path was implemented in this session. No source changed for the
+  migration, and no RED/GREEN cycle ran because none was started.
+- The uncommitted Shiro 2.2.1 slice still has the known OSGi conflict.
+  Jetty 9.4.58 imports `javax.servlet` `[3.1,4)` and `shiro-web` 2.2.1
+  imports `[4,5)`. Packaged startup smoke was not re-run this session.
+  Merge stays blocked.
+
+## Jetty 12 runtime and registry contract (2026-12-22)
+
+- Continued the already authorized security migration with embedded Jetty 12
+  EE8 while keeping the `javax.servlet` application surface. Updated the
+  Shiro web integration, Jetty instrumentation, logging adapter, and feature
+  wiring. Replaced ExtDirect's two `commons-lang:2.6` calls with local
+  compatibility helpers backed by Commons Text/JDK to remove CVE-2025-48924.
+- Fixed assembly-time OSGi gaps surfaced by real container boots: register the
+  `bundle:` URL resource provider, add resolved Jackson/SnakeYAML/Joda-Time and
+  Prometheus metric bundles, align SPI Fly and ASM for Java 17, and make the
+  optional Papertrail profiler import explicit.
+- `./mvnw --batch-mode --no-transfer-progress install -Dpublic -DskipTests
+  -pl assemblies/lingote-base-template -am`: BUILD SUCCESS, 89 modules.
+- Built `lingote-nexus-oss:runtime-test` from that assembly. It booted and
+  served `/service/rest/v1/status` with HTTP 200. Ran
+  `tests/docker_registry_runtime_test.py`: 2 tests passed, covering anonymous
+  `/v2/` denial, Basic auth, project-scoped Docker login/push/pull, denial of
+  cross-project push, Nexus image search, manifest digest, digest pull and
+  delete. The test pulled and used `busybox:1.36` through the local Docker
+  daemon.
+- The complete local Trivy 0.77.0 policy scan had 0 vulnerabilities,
+  misconfigurations and secrets after removing the old Commons Lang bundle.
+  GitHub Trivy and build checks still need a new run on the pushed changes.
+- PR #2 remains open. The run-time test shows the Lingote side is operational
+  locally; cloud publication, cluster rollout, DNS, and the Forja end-to-end
+  test remain outstanding.
