@@ -41,6 +41,21 @@ class ContainerImageContractTest(unittest.TestCase):
         content = DOCKERFILE.read_text()
         self.assertIn('ENTRYPOINT ["/opt/lingote/bin/nexus", "server"]', content)
 
+    def test_dockerfile_healthcheck_probes_unauthenticated_status_endpoint(self):
+        # Trivy DS-0026: the runtime image must declare a real HEALTHCHECK.
+        # /service/rest/v1/status returns 200 only when Nexus can serve reads,
+        # and needs no credentials (anonymous access is disabled by bootstrap).
+        lines = [l.strip() for l in DOCKERFILE.read_text().splitlines()]
+        healthchecks = [l for l in lines if l.startswith("HEALTHCHECK")]
+        self.assertEqual(1, len(healthchecks), "exactly one HEALTHCHECK expected")
+        check = healthchecks[0]
+        self.assertNotIn("NONE", check)
+        self.assertIn("--start-period=", check)
+        self.assertIn("curl --fail --silent", check)
+        self.assertIn("http://localhost:8081/service/rest/v1/status", check)
+        # It must apply to the runtime stage, not only the unpack stage.
+        self.assertGreater(lines.index(check), max(i for i, l in enumerate(lines) if l.startswith("FROM ")))
+
     def test_compose_runs_the_image_with_persistent_data_and_both_ports(self):
         self.assertTrue(COMPOSE.is_file(), "root Compose file is missing")
         content = COMPOSE.read_text()

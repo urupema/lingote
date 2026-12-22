@@ -35,6 +35,8 @@ ENV KARAF_DATA=/lingote-data \
     JAVA_MAX_MEM=2703m
 VOLUME ["/lingote-data"]
 EXPOSE 8081 5000
+# Readiness: the unauthenticated status endpoint answers 200 once Nexus can serve reads.
+HEALTHCHECK --interval=30s --timeout=10s --start-period=300s --retries=3 CMD curl --fail --silent --output /dev/null http://localhost:8081/service/rest/v1/status || exit 1
 USER 200:200
 WORKDIR /opt/lingote
 ENTRYPOINT ["/opt/lingote/bin/nexus", "server"]
