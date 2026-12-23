@@ -1,6 +1,7 @@
 """Contracts for the repository's CI and security workflows."""
 
 from pathlib import Path
+from xml.etree import ElementTree
 import unittest
 
 
@@ -22,6 +23,10 @@ class AutomationContractTest(unittest.TestCase):
         self.assertTrue(workflow.is_file(), "security workflow is missing")
         content = workflow.read_text()
         self.assertIn("aquasecurity/trivy-action", content)
+        self.assertRegex(content, r"version:\s*'v\d+\.\d+\.\d+'")
+        self.assertIn("clean install -Dpublic -DskipTests", content)
+        self.assertIn("trivy-config: 'trivy.yaml'", content)
+        self.assertIn("offline: true", (ROOT / "trivy.yaml").read_text())
         self.assertIn("scan-type: 'fs'", content)
         self.assertIn("exit-code: '1'", content)
         self.assertIn("format: 'sarif'", content)
@@ -93,6 +98,114 @@ class AutomationContractTest(unittest.TestCase):
                     css_sources.extend(source_root.rglob("static/rapture/resources/nexus-*-debug.css"))
                     css_sources.extend(source_root.rglob("static/rapture/resources/nexus-*-prod.css"))
         self.assertEqual([], css_sources, "CSS source filenames must match Lingote artifactIds")
+
+    def test_no_legacy_commons_lang_dependency_or_imports(self):
+        import xml.etree.ElementTree as ET
+
+        namespace = {"m": "http://maven.apache.org/POM/4.0.0"}
+        legacy_dependencies = []
+        for pom in ROOT.rglob("pom.xml"):
+            tree = ET.parse(pom)
+            for dependency in tree.findall(".//m:dependency", namespace):
+                group_id = dependency.findtext("m:groupId", namespaces=namespace)
+                artifact_id = dependency.findtext("m:artifactId", namespaces=namespace)
+                if (group_id, artifact_id) == ("commons-lang", "commons-lang"):
+                    legacy_dependencies.append(str(pom.relative_to(ROOT)))
+        self.assertEqual([], legacy_dependencies, "commons-lang 2.x has no fixed release")
+
+        legacy_imports = []
+        roots = (ROOT / "buildsupport", ROOT / "components", ROOT / "plugins", ROOT / "testsuite")
+        for module_root in roots:
+            for source in module_root.rglob("*.java"):
+                if "target" in source.parts:
+                    continue
+                if "org.apache.commons.lang." in source.read_text(errors="replace"):
+                    legacy_imports.append(str(source.relative_to(ROOT)))
+        self.assertEqual([], legacy_imports, "use commons-lang3 or commons-text packages")
+
+    def test_managed_dependencies_updated_in_this_slice_meet_trivy_fixed_floors(self):
+        import re
+
+        floors = {
+            "buildsupport/rest/pom.xml": [("jackson2.version", "2.22.3")],
+            "buildsupport/security/pom.xml": [
+                ("bouncycastle.version", "1.85"),
+            ],
+            "buildsupport/groovy/pom.xml": [("ant.version", "1.10.11")],
+            "pom.xml": [("karaf.version", "4.3.10")],
+        }
+        artifact_floors = {
+            "buildsupport/commons/pom.xml": [("commons-lang3", "3.18.0"), ("commons-fileupload", "1.6.0")],
+            "buildsupport/other/pom.xml": [("guava", "33.7.2"), ("plexus-utils", "3.6.1"), ("rhino", "1.7.15.1"),
+                                            ("velocity-engine-core", "2.4"), ("tika-core", "3.4.0")],
+            "buildsupport/rest/pom.xml": [("jsoup", "1.23.2"), ("jakarta.mail", "1.6.8")],
+            "buildsupport/testing/pom.xml": [("xmlunit-core", "2.10.0"), ("netty-all", "4.1.137")],
+            "buildsupport/db/pom.xml": [("postgresql", "42.7.11"), ("mybatis", "3.5.20")],
+            "components/lingote-security/pom.xml": [("commons-beanutils", "1.11.0")],
+            "buildsupport/security/pom.xml": [("commons-beanutils", "1.11.0")],
+        }
+
+        def numbers(version):
+            return tuple(int(part) for part in re.findall(r"\d+", version)[:4])
+
+        def at_least(version, floor):
+            return numbers(version) >= numbers(floor)
+
+        low = []
+        for pom, props in floors.items():
+            text = (ROOT / pom).read_text()
+            for name, floor in props:
+                value = re.search(rf"<{re.escape(name)}>([^<]+)</", text).group(1)
+                if not at_least(value, floor):
+                    low.append(f"{pom}:{name}={value}<{floor}")
+        for pom, artifacts in artifact_floors.items():
+            text = (ROOT / pom).read_text()
+            for artifact, floor in artifacts:
+                value = re.search(
+                    rf"<artifactId>{re.escape(artifact)}</artifactId>\s*<version>([^<]+)</", text
+                ).group(1)
+                if not at_least(value, floor):
+                    low.append(f"{pom}:{artifact}={value}<{floor}")
+        self.assertEqual([], low, "managed versions must include Trivy fixed releases")
+
+    def test_frontend_toolchain_and_lockfile_meet_trivy_fixed_floors(self):
+        import re
+
+        pom = (ROOT / "pom.xml").read_text()
+        node = re.search(r"<node.version>v(\d+)\.", pom).group(1)
+        # tar 8 and minimatch 11 (the only fixed lines) need Node 22.
+        self.assertGreaterEqual(int(node), 22, "declared Node must run fixed tar/minimatch")
+
+        floors = {
+            "axios": "1.20.0", "dompurify": "3.5.0", "tar": "8.0.2", "minimatch": "3.1.4",
+            "js-yaml": "3.15.2", "micromatch": "4.0.8", "braces": "3.0.3",
+            "decode-uri-component": "0.5.1", "tmp": "0.2.6", "uuid": "11.1.1", "prismjs": "1.30.0",
+            "@babel/core": "7.29.6", "@babel/runtime": "7.26.10",
+        }
+        locked = re.findall(r'^"?(@?[^@\s"]+)@[^\n]*\n  version: ([^\n]+)', (ROOT / "yarn.lock").read_text(), re.M)
+
+        def numbers(version):
+            return tuple(int(part) for part in re.findall(r"\d+", version)[:3])
+
+        low = sorted({f"{name}@{version}" for name, version in locked
+                      if name in floors and numbers(version) < numbers(floors[name])})
+        self.assertEqual([], low, "yarn.lock must resolve Trivy fixed releases")
+        self.assertNotRegex((ROOT / "yarn.lock").read_text(), r'^"ip@', "ip has no fixed release")
+        # minimatch 7.x/9.x/10.x lines have no fixed release; 3.x is fixed in 3.1.4.
+        self.assertEqual([], [v for n, v in locked if n == "minimatch" and numbers(v)[0] in (7, 9, 10)])
+        # glob 10.x-13.x CLI advisories are fixed only in 14+; 6.x/7.x are unaffected.
+        self.assertEqual([], [v for n, v in locked if n == "glob" and 10 <= numbers(v)[0] < 14])
+
+    def test_trivy_can_see_the_shiro_modules_embedded_in_the_bundle(self) -> None:
+        """Trivy skips optional dependencies, so an optional one would never be reported again."""
+        ns = {"m": "http://maven.apache.org/POM/4.0.0"}
+        pom = ElementTree.parse(ROOT / "thirdparty-bundles/shiro/pom.xml")
+        optional = {
+            dependency.findtext("m:artifactId", namespaces=ns): dependency.findtext("m:optional", "false", ns)
+            for dependency in pom.findall("m:dependencies/m:dependency", ns)
+        }
+        self.assertEqual("false", optional.get("shiro-web"))
+        self.assertEqual("false", optional.get("shiro-guice"))
 
 
 if __name__ == "__main__":

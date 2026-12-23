@@ -16,11 +16,17 @@ import javax.inject.Inject;
 import javax.inject.Named;
 import javax.inject.Singleton;
 
+import java.util.Map;
+
 import org.apache.shiro.authc.credential.DefaultPasswordService;
 import org.apache.shiro.authc.credential.HashingPasswordService;
 import org.apache.shiro.authc.credential.PasswordService;
 import org.apache.shiro.crypto.hash.DefaultHashService;
 import org.apache.shiro.crypto.hash.Hash;
+import org.apache.shiro.crypto.hash.HashRequest;
+import org.apache.shiro.crypto.hash.SimpleHashProvider;
+import org.apache.shiro.crypto.hash.format.Shiro1CryptFormat;
+import org.apache.shiro.lang.util.ByteSource;
 
 import static com.google.common.base.Preconditions.checkNotNull;
 
@@ -57,15 +63,27 @@ public class DefaultSecurityPasswordService
 
   @Inject
   public DefaultSecurityPasswordService(@Named("legacy") final PasswordService legacyPasswordService) {
-    this.passwordService = new DefaultPasswordService();
+    this.passwordService = new NexusPasswordService();
     this.legacyPasswordService = checkNotNull(legacyPasswordService);
 
     //Create and set a hash service according to our hashing policies
     DefaultHashService hashService = new DefaultHashService();
-    hashService.setHashAlgorithmName(DEFAULT_HASH_ALGORITHM);
-    hashService.setHashIterations(DEFAULT_HASH_ITERATIONS);
-    hashService.setGeneratePublicSalt(true);
+    hashService.setDefaultAlgorithmName(DEFAULT_HASH_ALGORITHM);
     this.passwordService.setHashService(hashService);
+    this.passwordService.setHashFormat(new Shiro1CryptFormat());
+  }
+
+  private static class NexusPasswordService
+      extends DefaultPasswordService
+  {
+    @Override
+    protected HashRequest createHashRequest(final ByteSource plaintext) {
+      return new HashRequest.Builder()
+          .setSource(plaintext)
+          .setAlgorithmName(getHashService().getDefaultAlgorithmName())
+          .withParameters(Map.of(SimpleHashProvider.Parameters.PARAMETER_ITERATIONS, DEFAULT_HASH_ITERATIONS))
+          .build();
+    }
   }
 
   @Override

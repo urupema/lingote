@@ -95,7 +95,7 @@ public class ConnectorManager
       );
     }
     else if (HttpScheme.HTTPS == httpScheme) {
-      final SslContextFactory sslContextFactory = bean(SSL_CONTEXT_FACTORY_ID, SslContextFactory.class);
+      final SslContextFactory.Server sslContextFactory = bean(SSL_CONTEXT_FACTORY_ID, SslContextFactory.Server.class);
       serverConnector = new ServerConnector(
           server,
           connectorPrototype.getAcceptors(),
@@ -162,7 +162,7 @@ public class ConnectorManager
         bean(HTTP_CONNECTOR_ID, ServerConnector.class);
       }
       else if (HttpScheme.HTTPS == httpScheme) {
-        bean(SSL_CONTEXT_FACTORY_ID, SslContextFactory.class);
+        bean(SSL_CONTEXT_FACTORY_ID, SslContextFactory.Server.class);
         bean(HTTPS_CONFIG_ID, HttpConfiguration.class);
         bean(HTTPS_CONNECTOR_ID, ServerConnector.class);
       }

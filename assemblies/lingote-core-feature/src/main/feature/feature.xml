@@ -28,5 +28,6 @@
     <feature>lingote-repository-apt</feature>
     <feature>lingote-repository-maven</feature>
     <feature>lingote-repository-raw</feature>
+    <feature>lingote-repository-docker</feature>
   </feature>
 </features>

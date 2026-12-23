@@ -20,7 +20,7 @@ import java.util.Optional;
 
 import org.sonatype.nexus.common.hash.HashAlgorithm;
 
-import org.apache.commons.lang.StringUtils;
+import org.apache.commons.lang3.StringUtils;
 import com.google.common.hash.HashCode;
 
 public class ReplicationUtils {

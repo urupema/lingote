@@ -29,7 +29,7 @@ import org.sonatype.nexus.repository.view.Content;
 import org.sonatype.nexus.repository.view.payloads.StringPayload;
 import org.sonatype.nexus.testsuite.helpers.ComponentAssetTestHelper;
 
-import org.apache.commons.lang.StringUtils;
+import org.apache.commons.lang3.StringUtils;
 
 import static org.junit.Assert.assertTrue;
 import static org.sonatype.nexus.common.app.FeatureFlags.DATASTORE_ENABLED;

@@ -152,6 +152,38 @@ class LingoteModuleLayoutTest(unittest.TestCase):
             f"nxrm.groovy still references old first-party module ids: {stale_references}",
         )
 
+    def test_osgi_fragment_hosts_match_renamed_bundle_ids(self):
+        feature = (ROOT / "assemblies/lingote-base-feature/src/main/feature/feature.xml").read_text()
+        poms = (
+            ROOT / "components/lingote-repository-services/pom.xml",
+            ROOT / "components/lingote-repository-view/pom.xml",
+        )
+        fragment_hosts = re.findall(r"Fragment-Host=([^&<]+)", feature)
+        for pom in poms:
+            root = ET.parse(pom).getroot()
+            fragment_hosts.extend(
+                node.text
+                for node in root.findall(".//m:Fragment-Host", NS)
+                if node.text
+            )
+
+        self.assertIn("org.sonatype.nexus.lingote-siesta", fragment_hosts)
+        self.assertEqual(
+            fragment_hosts.count("org.sonatype.nexus.siesta"),
+            0,
+            f"RESTEasy fragments still target the old siesta bundle: {fragment_hosts}",
+        )
+        self.assertEqual(
+            fragment_hosts.count("org.sonatype.nexus.repository-content"),
+            0,
+            f"Repository fragments still target the old repository-content bundle: {fragment_hosts}",
+        )
+        self.assertEqual(
+            fragment_hosts.count("org.sonatype.nexus.lingote-repository-content"),
+            2,
+            f"Repository fragments do not both target the renamed bundle: {fragment_hosts}",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

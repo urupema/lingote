@@ -23,7 +23,6 @@ import ch.qos.logback.core.Appender;
 import ch.qos.logback.core.rolling.RollingFileAppender;
 import org.slf4j.Logger;
 import org.slf4j.MDC;
-import org.slf4j.impl.StaticLoggerBinder;
 
 import static com.google.common.base.Preconditions.checkNotNull;
 import static java.lang.String.format;
@@ -79,7 +78,7 @@ public class SeparateTaskLogTaskLogger
   }
 
   private String getTaskLogIdentifier() {
-    LoggerContext loggerContext = (LoggerContext) StaticLoggerBinder.getSingleton().getLoggerFactory();
+    LoggerContext loggerContext = LogbackContextHolder.get();
     Appender<ILoggingEvent> appender = loggerContext.getLogger(ROOT_LOGGER_NAME).getAppender("tasklogfile");
     if (appender instanceof RollingFileAppender) {
       File file = new File(((RollingFileAppender<ILoggingEvent>) appender).getFile());

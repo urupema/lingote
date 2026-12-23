@@ -17,28 +17,21 @@ import org.sonatype.goodies.testsupport.TestSupport;
 import junitparams.JUnitParamsRunner;
 import junitparams.Parameters;
 import org.eclipse.jetty.http.HttpFields;
+import org.eclipse.jetty.http.HttpHeader;
 import org.eclipse.jetty.http.HttpURI;
-import org.eclipse.jetty.http.MetaData;
-import org.eclipse.jetty.server.HttpChannel;
-import org.eclipse.jetty.server.HttpConfiguration;
-import org.eclipse.jetty.server.HttpInput;
-import org.eclipse.jetty.server.HttpOutput;
+import org.eclipse.jetty.server.ConnectionMetaData;
 import org.eclipse.jetty.server.Request;
-import org.eclipse.jetty.server.Response;
 import org.eclipse.jetty.server.ServerConnector;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.Mock;
 
-import static org.eclipse.jetty.http.HttpVersion.HTTP_1_1;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
-import static org.mockito.Mockito.mock;
+import static org.hamcrest.Matchers.sameInstance;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 @RunWith(JUnitParamsRunner.class)
@@ -51,7 +44,7 @@ public class NexusRequestCustomizerTest
   private ServerConnector connector;
 
   @Mock
-  private HttpConfiguration httpConfig;
+  private ConnectionMetaData connectionMetaData;
 
   @Mock
   private HttpURI httpURI;
@@ -62,25 +55,25 @@ public class NexusRequestCustomizerTest
   @Before
   public void setUp() {
     underTest = new NexusRequestCustomizer("", 8081, 8443);
-    when(request.getHeader("Host")).thenReturn("test");
+    when(request.getHeaders()).thenReturn(HttpFields.build().put(HttpHeader.HOST, "test.localhost"));
     when(request.getHttpURI()).thenReturn(httpURI);
+    when(request.getConnectionMetaData()).thenReturn(connectionMetaData);
+    when(connectionMetaData.getConnector()).thenReturn(connector);
   }
 
   @Test
   public void testNullPath() {
     when(httpURI.getPath()).thenReturn(null);
 
-    underTest.customize(connector, httpConfig, request);
-
-    verify(request).getHttpURI();
-    verifyNoMoreInteractions(request, connector, httpConfig);
+    assertThat(underTest.customize(request, HttpFields.build()), sameInstance(request));
+    verify(request, never()).getConnectionMetaData();
   }
 
   @Test
   public void testCheckForLocalPortAndNotExternal() {
     when(httpURI.getPath()).thenReturn("/v2/");
 
-    underTest.customize(connector, httpConfig, request);
+    underTest.customize(request, HttpFields.build());
 
     verify(connector).getLocalPort();
     verify(httpURI, never()).getPort();
@@ -88,24 +81,19 @@ public class NexusRequestCustomizerTest
 
   @Test
   public void testProcessOnlyRequestOnJettyPort() {
-    when(httpURI.getPath()).thenReturn("/v2/");
+    DockerSubdomainRepositoryMapping.put("test", "docker-repo");
+    when(request.getHttpURI()).thenReturn(HttpURI.from("http://test:8081/v2/"));
+
     when(connector.getLocalPort()).thenReturn(-1);
-
-    underTest.customize(connector, httpConfig, request);
-
-    verify(request, never()).getHeader("Host");
+    assertThat(underTest.customize(request, HttpFields.build()), sameInstance(request));
 
     when(connector.getLocalPort()).thenReturn(8081);
-
-    underTest.customize(connector, httpConfig, request);
-
-    verify(request).getHeader("Host");
+    assertThat(underTest.customize(request, HttpFields.build()).getHttpURI().getPath(),
+        is("/repository/docker-repo/v2/"));
 
     when(connector.getLocalPort()).thenReturn(8443);
-
-    underTest.customize(connector, httpConfig, request);
-
-    verify(request, times(2)).getHeader("Host");
+    assertThat(underTest.customize(request, HttpFields.build()).getHttpURI().getPath(),
+        is("/repository/docker-repo/v2/"));
   }
 
   @Test
@@ -125,31 +113,13 @@ public class NexusRequestCustomizerTest
       final String expectedPath)
   {
     underTest = new NexusRequestCustomizer(contextPath, 8081, 8443);
-    Request request1 = prepareRequest(incomingRequestPath);
-
-    underTest.customize(connector, httpConfig, request1);
-
-    String actualPath = request1.getHttpURI().getPath();
-
-    assertThat(actualPath, is(expectedPath));
-  }
-
-  private Request prepareRequest(String currentPath) {
-    HttpChannel httpChannel = mock(HttpChannel.class);
-    when(httpChannel.getResponse()).thenReturn(mock(Response.class));
-    when(httpChannel.getResponse().getHttpOutput()).thenReturn(mock(HttpOutput.class));
-
-    when(connector.getLocalPort()).thenReturn(8081);
-
-    Request request1 = new Request(httpChannel, mock(HttpInput.class));
-    HttpURI currentUri = new HttpURI("http://localhost:8081" + currentPath);
-    HttpFields headers = new HttpFields();
-    headers.put("Host", "test.localhost");
-    MetaData.Request currentMetadata = new MetaData.Request("GET", currentUri, HTTP_1_1, headers);
-    request1.setMetaData(currentMetadata);
-
     DockerSubdomainRepositoryMapping.put("test", "docker-repo");
+    when(connector.getLocalPort()).thenReturn(8081);
+    when(request.getHttpURI()).thenReturn(HttpURI.from("http://localhost:8081" + incomingRequestPath + "?q=1"));
 
-    return request1;
+    HttpURI actual = underTest.customize(request, HttpFields.build()).getHttpURI();
+
+    assertThat(actual.getPath(), is(expectedPath));
+    assertThat(actual.getQuery(), is("q=1"));
   }
 }

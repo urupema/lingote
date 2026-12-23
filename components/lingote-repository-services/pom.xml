@@ -258,7 +258,7 @@
             Merge at runtime with lingote-repository-content to fix a split-package issue with
             nexus-repository. This instruction can be removed once nexus-repository is gone.
             -->
-            <Fragment-Host>org.sonatype.nexus.repository-content</Fragment-Host>
+            <Fragment-Host>org.sonatype.nexus.lingote-repository-content</Fragment-Host>
           </instructions>
         </configuration>
       </plugin>

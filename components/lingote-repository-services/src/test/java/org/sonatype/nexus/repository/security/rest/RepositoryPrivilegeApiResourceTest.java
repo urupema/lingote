@@ -40,6 +40,10 @@ import org.sonatype.nexus.security.privilege.rest.PrivilegeAction;
 import org.sonatype.nexus.selector.SelectorConfiguration;
 import org.sonatype.nexus.selector.SelectorManager;
 
+import org.apache.shiro.authz.Permission;
+import org.apache.shiro.subject.Subject;
+import org.apache.shiro.util.ThreadContext;
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.mockito.ArgumentCaptor;
@@ -51,6 +55,7 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.Assert.fail;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.sonatype.nexus.repository.security.rest.ApiPrivilegeRepositoryContentSelector.CSEL_KEY;
@@ -85,6 +90,9 @@ public class RepositoryPrivilegeApiResourceTest
   @Mock
   private Repository repository2;
 
+  @Mock
+  private Subject subject;
+
   private RepositoryPrivilegeApiResource underTest;
 
   @Before
@@ -113,6 +121,14 @@ public class RepositoryPrivilegeApiResourceTest
         new RepositoryContentSelectorPrivilegeDescriptor(repositoryManager, selectorManager, formats, false));
 
     underTest = new RepositoryPrivilegeApiResource(securitySystem, privilegeDescriptors);
+
+    when(subject.isPermitted(any(Permission.class))).thenReturn(true);
+    ThreadContext.bind(subject);
+  }
+
+  @After
+  public void tearDown() {
+    ThreadContext.unbindSubject();
   }
 
   @Test
@@ -307,6 +323,30 @@ public class RepositoryPrivilegeApiResourceTest
     verify(authorizationManager).updatePrivilegeByName(argument.capture());
     assertPrivilege(argument.getValue(), "priv", "newdescription", FORMAT_KEY, "format2", REPOSITORY_KEY,
         "repository2", ACTIONS_KEY, "delete");
+  }
+
+  @Test
+  public void testUpdatePrivilege_repositoryViewBeyondCallerPermissionsRejected() {
+    Privilege priv = createPrivilege("repository-view", "priv", "privdesc", false, FORMAT_KEY, "format1", REPOSITORY_KEY,
+        "repository1", ACTIONS_KEY, "read");
+    when(authorizationManager.getPrivilegeByName("priv")).thenReturn(priv);
+    // limited caller: may update privilege definitions but does not hold the proposed permission
+    when(subject.isPermitted(any(Permission.class))).thenReturn(false);
+
+    ApiPrivilegeRepositoryViewRequest apiPrivilege = new ApiPrivilegeRepositoryViewRequest("priv", "newdescription",
+        "format2", "repository2", Collections.singletonList(PrivilegeAction.DELETE));
+
+    try {
+      underTest.updatePrivilege("priv", apiPrivilege);
+      fail("Should have rejected granting permissions the caller does not hold.");
+    }
+    catch (WebApplicationMessageException e) {
+      assertThat(e.getResponse().getStatus(), is(403));
+      assertThat(e.getResponse().getMediaType(), is(MediaType.APPLICATION_JSON_TYPE));
+    }
+
+    verify(authorizationManager, never()).updatePrivilegeByName(any());
+    assertPrivilege(priv, "priv", "privdesc", FORMAT_KEY, "format1", REPOSITORY_KEY, "repository1", ACTIONS_KEY, "read");
   }
 
   @Test

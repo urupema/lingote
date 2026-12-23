@@ -15,9 +15,10 @@ package org.sonatype.nexus.bootstrap.jetty;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import org.eclipse.jetty.http.HttpFields;
+import org.eclipse.jetty.http.HttpHeader;
 import org.eclipse.jetty.http.HttpURI;
 import org.eclipse.jetty.server.Connector;
-import org.eclipse.jetty.server.HttpConfiguration;
 import org.eclipse.jetty.server.HttpConfiguration.Customizer;
 import org.eclipse.jetty.server.Request;
 import org.eclipse.jetty.server.ServerConnector;
@@ -28,6 +29,9 @@ import static com.google.common.base.Preconditions.checkNotNull;
 import static java.lang.String.format;
 import static java.util.regex.Pattern.compile;
 
+/**
+ * Rewrites Docker subdomain and reverse-proxy token request paths before they reach the Nexus context.
+ */
 public class NexusRequestCustomizer
     implements Customizer
 {
@@ -54,47 +58,44 @@ public class NexusRequestCustomizer
     this.jettySslPort = jettySslPort;
     String nexusContextPath = checkNotNull(contextPath) + (contextPath.endsWith("/") ? "" : "/");
     this.repositoryRequestPathPrefix = nexusContextPath + REPOSITORY;
-    this.dockerBehindReverseProxyTokenRequestPattern = initDockerBehindReverseProxyTokenRequestPattern();
+    this.dockerBehindReverseProxyTokenRequestPattern = compile(
+        // e.g. /nexus-context/repository/docker-repo/nexus-context/repository/docker-repo/v2/token
+        format("^%s/([^/]+)%s/([^/]+)/v2/token$", repositoryRequestPathPrefix, repositoryRequestPathPrefix));
   }
 
   @Override
-  public void customize(final Connector connector, final HttpConfiguration channelConfig, final Request request) {
+  public Request customize(final Request request, final HttpFields.Mutable responseHeaders) {
     HttpURI uri = request.getHttpURI();
     String path = uri.getPath();
-
     if (path == null) {
       log.debug("Invalid URL for request: {}", request);
-      return;
+      return request;
     }
 
     if (path.startsWith(DOCKER_V1_REQUEST_PREFIX) || path.startsWith(DOCKER_V2_REQUEST_PREFIX)) {
-      customizeDockerSubdomainRequest(connector, request, path, uri);
+      return customizeDockerSubdomainRequest(request, path, uri);
     }
-    else if (path.endsWith(DOCKER_TOKEN_REQUEST_SUFFIX)) {
-      customizeDockerBehindReverseProxyTokenRequest(request, uri, path);
+    if (path.endsWith(DOCKER_TOKEN_REQUEST_SUFFIX)) {
+      return customizeDockerBehindReverseProxyTokenRequest(request, uri, path);
     }
+    return request;
   }
 
-  private void customizeDockerSubdomainRequest(
-      final Connector connector,
-      final Request request,
-      final String path,
-      final HttpURI uri)
-  {
+  private Request customizeDockerSubdomainRequest(final Request request, final String path, final HttpURI uri) {
     String version = path.substring(0, 3);
     log.debug("Found {} for {}", version, uri);
-
-    if (isJettyPort(connector)) {
-      String repositoryName = DockerSubdomainRepositoryMapping.get(request.getHeader("Host"));
-      if (repositoryName != null) {
-        String dockerLocation = uri.getScheme() != null ? uri.toString() : request.getScheme() + ":" + uri;
-        log.debug("For {} dockerLocation {}", repositoryName, dockerLocation);
-
-        request.setAttribute("dockerLocation", dockerLocation);
-        String newPath = path.replaceFirst(version, repositoryRequestPathPrefix + '/' + repositoryName + version);
-        setNewRequestURI(request, uri, path, newPath);
-      }
+    if (!isJettyPort(request.getConnectionMetaData().getConnector())) {
+      return request;
     }
+    String repositoryName = DockerSubdomainRepositoryMapping.get(request.getHeaders().get(HttpHeader.HOST));
+    if (repositoryName == null) {
+      return request;
+    }
+    String dockerLocation = uri.toString();
+    log.debug("For {} dockerLocation {}", repositoryName, dockerLocation);
+    request.setAttribute("dockerLocation", dockerLocation);
+    String newPath = path.replaceFirst(version, repositoryRequestPathPrefix + '/' + repositoryName + version);
+    return withPath(request, uri, newPath);
   }
 
   private boolean isJettyPort(final Connector connector) {
@@ -105,27 +106,27 @@ public class NexusRequestCustomizer
     return false;
   }
 
-  private Pattern initDockerBehindReverseProxyTokenRequestPattern() {
-    // e.g. /nexus-context/repository/docker-repo/nexus-context/repository/docker-repo/v2/token
-    return compile(format("^%s/([^/]+)%s/([^/]+)/v2/token$", repositoryRequestPathPrefix, repositoryRequestPathPrefix));
-  }
-
-  private void customizeDockerBehindReverseProxyTokenRequest(
+  private Request customizeDockerBehindReverseProxyTokenRequest(
       final Request request,
       final HttpURI uri,
       final String path)
   {
     Matcher matcher = dockerBehindReverseProxyTokenRequestPattern.matcher(path);
     if (matcher.matches() && matcher.group(1).equals(matcher.group(2))) {
-      // e.g. /nexus-context/repository/docker-repo/nexus-context/repository/docker-repo/v2/token
       // -> /nexus-context/repository/docker-repo/v2/token
-      String newPath = path.substring(path.lastIndexOf(repositoryRequestPathPrefix));
-      setNewRequestURI(request, uri, path, newPath);
+      return withPath(request, uri, path.substring(path.lastIndexOf(repositoryRequestPathPrefix)));
     }
+    return request;
   }
 
-  private void setNewRequestURI(final Request request, final HttpURI uri, final String path, final String newPath) {
-    request.setHttpURI(new HttpURI(uri.toString().replace(path, newPath)));
-    request.setMetaData(request.getMetaData());
+  private static Request withPath(final Request request, final HttpURI uri, final String newPath) {
+    HttpURI rewritten = HttpURI.build(uri).path(newPath).asImmutable();
+    return new Request.Wrapper(request)
+    {
+      @Override
+      public HttpURI getHttpURI() {
+        return rewritten;
+      }
+    };
   }
 }

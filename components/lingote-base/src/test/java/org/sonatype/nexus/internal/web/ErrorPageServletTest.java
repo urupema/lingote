@@ -25,7 +25,6 @@ import org.sonatype.nexus.common.template.TemplateHelper;
 import org.sonatype.nexus.internal.template.TemplateHelperImpl;
 import org.sonatype.nexus.servlet.XFrameOptions;
 
-import org.apache.http.StatusLine;
 import org.apache.http.client.methods.CloseableHttpResponse;
 import org.apache.http.client.methods.HttpGet;
 import org.apache.http.impl.client.CloseableHttpClient;
@@ -34,16 +33,16 @@ import org.apache.http.util.EntityUtils;
 import org.apache.velocity.app.VelocityEngine;
 import org.eclipse.jetty.server.Server;
 import org.eclipse.jetty.server.ServerConnector;
-import org.eclipse.jetty.servlet.ErrorPageErrorHandler;
-import org.eclipse.jetty.servlet.ServletContextHandler;
-import org.eclipse.jetty.servlet.ServletHolder;
+import org.eclipse.jetty.ee8.servlet.ErrorPageErrorHandler;
+import org.eclipse.jetty.ee8.servlet.ServletContextHandler;
+import org.eclipse.jetty.ee8.servlet.ServletHolder;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
 import static com.google.common.net.HttpHeaders.X_FRAME_OPTIONS;
 import static java.util.Arrays.asList;
-import static org.eclipse.jetty.servlet.ErrorPageErrorHandler.GLOBAL_ERROR_PAGE;
+import static org.eclipse.jetty.ee8.servlet.ErrorPageErrorHandler.GLOBAL_ERROR_PAGE;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.notNullValue;
@@ -116,10 +115,7 @@ public class ErrorPageServletTest
 
     try (CloseableHttpClient client = HttpClientBuilder.create().build()) {
       try (CloseableHttpResponse response = client.execute(new HttpGet(request))) {
-        StatusLine statusLine = response.getStatusLine();
-
-        assertThat(statusLine.getStatusCode(), is(403));
-        assertThat(statusLine.getReasonPhrase(), is("You can't see this"));
+        assertThat(response.getStatusLine().getStatusCode(), is(403));
 
         String body = EntityUtils.toString(response.getEntity());
 

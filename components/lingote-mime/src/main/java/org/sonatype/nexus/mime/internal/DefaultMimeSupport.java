@@ -38,6 +38,7 @@ import org.apache.tika.config.TikaConfig;
 import org.apache.tika.detect.Detector;
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
+import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.mime.MediaType;
 import org.apache.tika.mime.MimeTypes;
 
@@ -94,7 +95,7 @@ public class DefaultMimeSupport
             }
             // ask Tika too
             final Metadata metadata = new Metadata();
-            metadata.set(Metadata.RESOURCE_NAME_KEY, "dummy." + key);
+            metadata.set(TikaCoreProperties.RESOURCE_NAME_KEY, "dummy." + key);
             MediaType mediaType = detector.detect(null, metadata);
             // unravel to least specific
             unravel(detected, mediaType);
@@ -141,7 +142,7 @@ public class DefaultMimeSupport
     List<String> detected = Lists.newArrayList();
     Metadata metadata = new Metadata();
     if (fileName != null) {
-      metadata.set(Metadata.RESOURCE_NAME_KEY, fileName);
+      metadata.set(TikaCoreProperties.RESOURCE_NAME_KEY, fileName);
     }
 
     MediaType mediaType;

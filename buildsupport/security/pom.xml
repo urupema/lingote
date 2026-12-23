@@ -28,8 +28,8 @@
   <packaging>pom</packaging>
 
   <properties>
-    <bouncycastle.version>1.78.1</bouncycastle.version>
-    <apache-shiro.version>1.13.0</apache-shiro.version>
+    <bouncycastle.version>1.87</bouncycastle.version>
+    <apache-shiro.version>3.0.2</apache-shiro.version>
     <java-jwt.version>3.16.0</java-jwt.version>
   </properties>
 
@@ -42,6 +42,13 @@
         <groupId>com.auth0</groupId>
         <artifactId>java-jwt</artifactId>
         <version>${java-jwt.version}</version>
+      </dependency>
+
+      <!-- Shiro-guice uses beanutils; pin the fixed release for every consumer -->
+      <dependency>
+        <groupId>commons-beanutils</groupId>
+        <artifactId>commons-beanutils</artifactId>
+        <version>1.11.0</version>
       </dependency>
 
       <!-- bouncycastle -->
@@ -70,7 +77,13 @@
         <version>${bouncycastle.version}</version>
       </dependency>
 
-      <!-- shiro -->
+      <!-- shiro; web and guice reach consumers through the javax-relocated org.sonatype.nexus.bundles.shiro -->
+
+      <dependency>
+        <groupId>org.owasp.encoder</groupId>
+        <artifactId>encoder</artifactId>
+        <version>1.6.0</version>
+      </dependency>
 
       <dependency>
         <groupId>org.apache.shiro</groupId>
@@ -84,14 +97,6 @@
           <exclusion>
             <groupId>commons-beanutils</groupId>
             <artifactId>commons-beanutils</artifactId>
-          </exclusion>
-          <!--
-          Exclude shiro modules that are duplicated in shiro-core
-          (this exclusion can be removed when SHIRO-654 is fixed)
-          -->
-          <exclusion>
-            <groupId>org.apache.shiro</groupId>
-            <artifactId>*</artifactId>
           </exclusion>
         </exclusions>
       </dependency>

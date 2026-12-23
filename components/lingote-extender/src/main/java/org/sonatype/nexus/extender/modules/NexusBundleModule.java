@@ -22,7 +22,6 @@ import org.sonatype.nexus.validation.ValidationModule;
 
 import com.google.common.base.Strings;
 import com.google.inject.Module;
-import org.apache.shiro.guice.aop.ShiroAopModule;
 import org.eclipse.sisu.inject.MutableBeanLocator;
 import org.eclipse.sisu.launch.BundleModule;
 import org.eclipse.sisu.space.SpaceModule;
@@ -42,7 +41,7 @@ import static org.sonatype.nexus.extender.modules.FeatureFlaggedIndex.filterByFe
 public class NexusBundleModule
     extends BundleModule
 {
-  private static final ShiroAopModule shiroAopModule = new ShiroAopModule();
+  private static final SecurityAopModule securityAopModule = new SecurityAopModule();
 
   private static final SecurityFilterModule securityFilterModule = new SecurityFilterModule();
 
@@ -154,7 +153,7 @@ public class NexusBundleModule
   }
 
   private void addInterceptors(final List<Module> modules) {
-    modules.add(shiroAopModule);
+    modules.add(securityAopModule);
     modules.add(instrumentationModule);
     modules.add(validationModule);
     modules.addAll(interceptorModules);

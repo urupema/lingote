@@ -32,7 +32,7 @@ import org.sonatype.nexus.common.template.TemplateThrowableAdapter;
 import org.sonatype.nexus.servlet.ServletHelper;
 import org.sonatype.nexus.servlet.XFrameOptions;
 
-import org.apache.commons.lang.StringEscapeUtils;
+import org.apache.commons.text.StringEscapeUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -135,7 +135,7 @@ public class ErrorPageServlet
     response.setContentType("text/html");
 
     // ensure sanity of passed in strings which are used to render html content
-    String errorDescription = errorMessage != null ? StringEscapeUtils.escapeHtml(errorMessage) : "Unknown error";
+    String errorDescription = errorMessage != null ? StringEscapeUtils.escapeHtml4(errorMessage) : "Unknown error";
 
     TemplateParameters params = templateHelper.parameters();
     params.set("errorCode", errorCode);

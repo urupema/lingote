@@ -12,19 +12,34 @@
  */
 package org.sonatype.nexus.bootstrap.jetty;
 
+import java.util.function.Supplier;
+
 import com.codahale.metrics.SharedMetricRegistries;
+import io.dropwizard.metrics.jetty12.AbstractInstrumentedHandler;
 import org.eclipse.jetty.server.Handler;
+import org.eclipse.jetty.server.Request;
+import org.eclipse.jetty.server.Response;
 
 /**
- * Extension of {@link com.codahale.metrics.jetty9.InstrumentedHandler} that restores the delegate constructor.
- * 
- * @since 3.0
+ * Request metrics around the Nexus web application (Jetty 12 core handler).
+ *
+ * Async suspend/dispatch metrics are not tracked: the EE8 environment has no upstream metrics integration.
  */
 public final class InstrumentedHandler
-    extends com.codahale.metrics.jetty9.InstrumentedHandler
+    extends AbstractInstrumentedHandler
 {
-  public InstrumentedHandler(Handler delegate) {
+  public InstrumentedHandler(final Supplier<Handler> delegate) {
     super(SharedMetricRegistries.getOrCreate("nexus"));
-    setHandler(delegate);
+    setHandler(delegate.get());
+  }
+
+  @Override
+  protected void setupServletListeners(final Request request, final Response response) {
+    // no EE8 async listeners
+  }
+
+  @Override
+  protected boolean isSuspended(final Request request, final Response response) {
+    return false;
   }
 }

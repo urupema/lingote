@@ -17,6 +17,7 @@ import java.lang.reflect.Constructor;
 import javax.inject.Singleton;
 import javax.servlet.ServletContext;
 
+import org.sonatype.nexus.security.authc.AuthenticationAttemptGuard;
 import org.sonatype.nexus.security.authc.FirstSuccessfulModularRealmAuthenticator;
 import org.sonatype.nexus.security.authz.ExceptionCatchingModularRealmAuthorizer;
 
@@ -90,6 +91,8 @@ public class WebSecurityModule
 
   @Override
   protected void bindWebSecurityManager(final AnnotatedBindingBuilder<? super WebSecurityManager> bind) {
+    // explicit: this module is installed without SpaceModule, so the guard is not discoverable via index scanning
+    bind(AuthenticationAttemptGuard.class).in(Singleton.class);
     bind(NexusWebSecurityManager.class).asEagerSingleton();
 
     // bind RealmSecurityManager and WebSecurityManager to _same_ component

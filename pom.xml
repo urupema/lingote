@@ -65,10 +65,12 @@
     <nexus.version>3.76.1-01</nexus.version>
     <nexus2.version>2.15.1-02</nexus2.version>
 
-    <karaf.version>4.3.9</karaf.version>
+    <karaf.version>4.3.10</karaf.version>
+    <bouncycastle.version>1.87</bouncycastle.version>
+    <asm.version>9.11.1</asm.version>
 
     <!-- Define the Node and Corepack versions used by the frontend-maven-plugin -->
-    <node.version>v18.17.1</node.version>
+    <node.version>v22.24.0</node.version>
     <corepack.version>v0.31.0</corepack.version>
     <npm.install>yarn install --immutable</npm.install>
     <npm.skipTests>false</npm.skipTests>
@@ -145,6 +147,38 @@
 
   <dependencyManagement>
     <dependencies>
+
+      <dependency>
+        <groupId>org.ow2.asm</groupId>
+        <artifactId>asm</artifactId>
+        <version>${asm.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.ow2.asm</groupId>
+        <artifactId>asm-tree</artifactId>
+        <version>${asm.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.ow2.asm</groupId>
+        <artifactId>asm-commons</artifactId>
+        <version>${asm.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.ow2.asm</groupId>
+        <artifactId>asm-analysis</artifactId>
+        <version>${asm.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.ow2.asm</groupId>
+        <artifactId>asm-util</artifactId>
+        <version>${asm.version}</version>
+      </dependency>
+
+      <dependency>
+        <groupId>org.bouncycastle</groupId>
+        <artifactId>bcprov-jdk18on</artifactId>
+        <version>${bouncycastle.version}</version>
+      </dependency>
 
       <!-- components -->
 
@@ -774,7 +808,6 @@
               <id>paranamer</id>
               <id>httpcore</id>
               <id>httpclient</id>
-              <id>shiro-guice</id>
               <id>metrics-guice</id>
               <id>simpleclient_dropwizard</id>
               <id>quartz</id>

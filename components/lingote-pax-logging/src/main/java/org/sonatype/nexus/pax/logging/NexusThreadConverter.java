@@ -12,8 +12,7 @@
  */
 package org.sonatype.nexus.pax.logging;
 
-import ch.qos.logback.access.pattern.AccessConverter;
-import ch.qos.logback.access.spi.IAccessEvent;
+import org.sonatype.nexus.pax.logging.access.AccessConverter;
 
 /**
  * Converter to include a thread ID
@@ -23,8 +22,8 @@ import ch.qos.logback.access.spi.IAccessEvent;
 public class NexusThreadConverter
     extends AccessConverter
 {
-  public String convert(IAccessEvent accessEvent) {
-    return Thread.currentThread().getName();
+  public NexusThreadConverter() {
+    super((event, option) -> event.getThreadName());
   }
 }
 

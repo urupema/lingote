@@ -20,6 +20,7 @@ import org.junit.Test;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.startsWith;
 
 /**
  * Tests for {@link DefaultSecurityPasswordService}.
@@ -88,5 +89,14 @@ public class DefaultSecurityPasswordServiceTest
     Hash hash = underTest.hashPassword(password);
 
     assertThat(underTest.passwordsMatch(password, hash), is(true));
+  }
+
+  @Test
+  public void testEncryptedPasswordKeepsShiro1FormatAndIterationCount() {
+    String password = "testpassword";
+    String encrypted = underTest.encryptPassword(password);
+
+    assertThat(encrypted, startsWith("$shiro1$SHA-512$1024$"));
+    assertThat(underTest.passwordsMatch(password, encrypted), is(true));
   }
 }

@@ -18,12 +18,12 @@ import com.codahale.metrics.SharedMetricRegistries;
 import org.eclipse.jetty.server.ConnectionFactory;
 
 /**
- * Extension of {@link com.codahale.metrics.jetty9.InstrumentedConnectionFactory}.
+ * Extension of {@link io.dropwizard.metrics.jetty12.InstrumentedConnectionFactory}.
  *
  * @since 3.0
  */
 public final class InstrumentedConnectionFactory
-    extends com.codahale.metrics.jetty9.InstrumentedConnectionFactory
+    extends io.dropwizard.metrics.jetty12.InstrumentedConnectionFactory
 {
   private final ConnectionFactory connectionFactory;
 

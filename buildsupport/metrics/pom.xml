@@ -28,7 +28,7 @@
   <packaging>pom</packaging>
 
   <properties>
-    <metrics.version>4.1.0</metrics.version>
+    <metrics.version>4.2.40</metrics.version>
     <prometheus.version>0.6.0</prometheus.version>
   </properties>
 
@@ -54,14 +54,8 @@
 
       <dependency>
         <groupId>io.dropwizard.metrics</groupId>
-        <artifactId>metrics-jetty9</artifactId>
+        <artifactId>metrics-jetty12</artifactId>
         <version>${metrics.version}</version>
-        <exclusions>
-          <exclusion>
-            <groupId>org.eclipse.jetty</groupId>
-            <artifactId>jetty-server</artifactId>
-          </exclusion>
-        </exclusions>
       </dependency>
 
       <dependency>

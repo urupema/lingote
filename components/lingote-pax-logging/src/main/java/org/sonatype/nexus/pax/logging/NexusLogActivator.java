@@ -15,7 +15,10 @@ package org.sonatype.nexus.pax.logging;
 import org.sonatype.nexus.logging.task.ProgressTaskLogger;
 
 import org.osgi.framework.BundleContext;
+import org.osgi.framework.ServiceRegistration;
 import org.slf4j.LoggerFactory;
+
+import ch.qos.logback.classic.LoggerContext;
 
 /**
  * Adds logging statement immediately after activating pax-logging.
@@ -29,6 +32,8 @@ public class NexusLogActivator
 
   private BundleContext context;
 
+  private ServiceRegistration<LoggerContext> loggerContextRegistration;
+
   public BundleContext getContext() {
     return context;
   }
@@ -37,6 +42,9 @@ public class NexusLogActivator
   public void start(final BundleContext bundleContext) throws Exception {
     super.start(bundleContext);
     this.context = bundleContext;
+    LoggerContext loggerContext = PaxLogbackContext.get();
+    PaxLogbackContext.bridgeMdc(loggerContext);
+    loggerContextRegistration = bundleContext.registerService(LoggerContext.class, loggerContext, null);
     LoggerFactory.getLogger(NexusLogActivator.class).info("start");
     setInstance(this);
   }
@@ -45,6 +53,10 @@ public class NexusLogActivator
   public void stop(final BundleContext bundleContext) throws Exception {
     ProgressTaskLogger.shutdown();
     clearInstance();
+    if (loggerContextRegistration != null) {
+      loggerContextRegistration.unregister();
+      loggerContextRegistration = null;
+    }
     super.stop(bundleContext);
   }
 

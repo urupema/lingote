@@ -1,0 +1,121 @@
+name: Container image
+
+# Builds and smoke-checks the packaging-only OCI image from the assembled
+# distribution ZIP on release and every push to main. Main commits are published
+# under immutable, monotonically sortable main-<run number>-<commit SHA> tags.
+
+on:
+  push:
+    branches: [main]
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: Immutable image tag for an already prepared Lingote release
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: container-image-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Require main for ECR publishing
+        if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
+        run: exit 1
+
+      - name: Set up Java 17
+        uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - name: Assemble distribution ZIP
+        run: ./mvnw --batch-mode --no-transfer-progress install -Dpublic -DskipTests -pl assemblies/lingote-base-template -am
+
+      - name: Stage build context
+        run: |
+          mkdir -p image-context
+          cp assemblies/lingote-base-template/target/lingote-base-template-*.zip image-context/
+          cp packaging/oci/registry-bootstrap.sh image-context/
+          test "$(ls image-context/*.zip | wc -l)" -eq 1
+
+      - name: Build image
+        env:
+          TAG: ${{ github.event_name == 'push' && format('main-{0}-{1}', github.run_number, github.sha) || (github.event_name == 'release' && github.event.release.tag_name) || inputs.image_tag }}
+        run: |
+          if [[ ! "$TAG" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$ ]]; then
+            echo 'invalid ECR tag' >&2
+            exit 1
+          fi
+          docker build --file packaging/oci/Dockerfile --tag "lingote-nexus-oss:${TAG}" image-context
+          docker run -d --name lingote-smoke -p 18081:8081 -p 15000:5000 "lingote-nexus-oss:${TAG}"
+          trap 'docker rm -f lingote-smoke >/dev/null 2>&1 || true' EXIT
+          ready=false
+          for attempt in $(seq 1 48); do
+            status=$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:18081/service/rest/v1/status || true)
+            if [ "$status" = 200 ]; then
+              ready=true
+              break
+            fi
+            running=$(docker inspect --format '{{.State.Running}}' lingote-smoke 2>/dev/null || echo false)
+            if [ "$running" != true ]; then
+              docker logs lingote-smoke
+              exit 1
+            fi
+            sleep 5
+          done
+          if [ "$ready" != true ]; then
+            docker logs lingote-smoke
+            exit 1
+          fi
+          docker exec lingote-smoke test "$(docker exec lingote-smoke id -u)" = 200
+          admin_password=$(docker exec lingote-smoke cat /lingote-data/admin.password)
+          docker exec --env-file <(printf 'NEXUS_URL=http://127.0.0.1:8081\nNEXUS_INITIAL_ADMIN_PASSWORD=%s\nNEXUS_ADMIN_PASSWORD=%s\n' "$admin_password" "$admin_password") \
+            lingote-smoke /opt/lingote/bin/registry-bootstrap
+          LINGOTE_RUNTIME_URL=http://127.0.0.1:18081 \
+          LINGOTE_REGISTRY=127.0.0.1:15000 \
+          NEXUS_ADMIN_PASSWORD="$admin_password" \
+            python3 tests/docker_registry_runtime_test.py
+          docker save "lingote-nexus-oss:${TAG}" | gzip > lingote-nexus-oss-image.tar.gz
+
+      - name: Configure AWS credentials
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: arn:aws:iam::601624395540:role/urupema-lingote-push
+          aws-region: sa-east-1
+
+      - name: Log in to ECR
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        run: aws ecr get-login-password --region sa-east-1 | docker login --username AWS --password-stdin 601624395540.dkr.ecr.sa-east-1.amazonaws.com
+
+      - name: Publish verified release image
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        env:
+          TAG: ${{ github.event_name == 'push' && format('main-{0}-{1}', github.run_number, github.sha) || inputs.image_tag }}
+        run: |
+          image="601624395540.dkr.ecr.sa-east-1.amazonaws.com/lingote:${TAG}"
+          docker tag "lingote-nexus-oss:${TAG}" "$image"
+          docker push "$image"
+
+      - name: Keep image archive
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lingote-nexus-oss-image
+          path: lingote-nexus-oss-image.tar.gz
+          retention-days: 30

@@ -40,14 +40,20 @@
     </dependency>
 
     <dependency>
-      <groupId>org.ops4j.pax.logging</groupId>
-      <artifactId>pax-logging-logback</artifactId>
+      <groupId>ch.qos.logback</groupId>
+      <artifactId>logback-core</artifactId>
       <optional>true</optional>
     </dependency>
 
     <dependency>
       <groupId>ch.qos.logback</groupId>
-      <artifactId>logback-access</artifactId>
+      <artifactId>logback-classic</artifactId>
+      <optional>true</optional>
+    </dependency>
+
+    <dependency>
+      <groupId>org.ops4j.pax.logging</groupId>
+      <artifactId>pax-logging-logback</artifactId>
       <optional>true</optional>
     </dependency>
 
@@ -93,8 +99,9 @@
               org.sonatype.nexus.pax.logging.NexusLogActivator
             </Bundle-Activator>
             <Embed-Dependency>
-              pax-logging-logback;inline=true,
-              logback-access;inline=true
+              logback-core;inline=ch/**,
+              logback-classic;inline=ch/**,
+              pax-logging-logback;inline=org/**|ch/qos/logback/contrib/**|ch/qos/logback/classic/spi/PackagingDataCalculator*.class
             </Embed-Dependency>
             <_exportcontents>
               ch.qos.logback.*,
@@ -109,6 +116,7 @@
               !javax.(jms|sql|mail*|servlet*),
               !org.(apache*|codehaus*|eclipse*),
               !org.osgi.service.event,
+              org.tukaani.xz;resolution:=optional,
               javax.*|org.*|com.codahale.*
             </Import-Package>
             <Export-Package>

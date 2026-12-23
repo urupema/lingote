@@ -16,6 +16,7 @@ import java.io.IOException;
 
 import org.sonatype.nexus.common.collect.NestedAttributesMap;
 
+import com.fasterxml.jackson.databind.JavaType;
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.databind.DeserializationContext;
 import com.fasterxml.jackson.databind.deser.std.UntypedObjectDeserializer;
@@ -34,7 +35,7 @@ public class NestedAttributesMapUntypedObjectDeserializer
   private NestedAttributesMapJsonParser jsonParser;
 
   public NestedAttributesMapUntypedObjectDeserializer(final NestedAttributesMapJsonParser jsonParser) {
-    super(null, null); // using this null, null constructor like the default deprecated one
+    super((JavaType) null, (JavaType) null); // using this null, null constructor like the default deprecated one
     this.jsonParser = checkNotNull(jsonParser);
   }
 
