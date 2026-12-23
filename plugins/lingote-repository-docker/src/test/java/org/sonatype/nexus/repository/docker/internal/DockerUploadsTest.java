@@ -61,4 +61,15 @@ public class DockerUploadsTest
     assertThat(uploads.append("../../etc/passwd", stream("x")).isPresent(), is(false));
     assertThat(uploads.finish("../x", "sha256:" + "0".repeat(64)).isPresent(), is(false));
   }
+
+  @Test
+  public void aSessionBelongsToTheImageThatOpenedIt() throws Exception {
+    DockerUploads mine = DockerUploads.forImage(folder.getRoot().toPath(), "project-a/app");
+    DockerUploads other = DockerUploads.forImage(folder.getRoot().toPath(), "project-b/app");
+    String id = mine.start();
+    assertThat(other.size(id).isPresent(), is(false));
+    assertThat(other.append(id, stream("x")).isPresent(), is(false));
+    other.cancel(id);
+    assertThat(mine.size(id).getAsLong(), is(0L));
+  }
 }

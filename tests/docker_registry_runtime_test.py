@@ -62,6 +62,40 @@ class DockerRegistryRuntimeTest(unittest.TestCase):
         self.assertEqual(200, status)
         self.assertEqual("registry/2.0", headers.get("Docker-Distribution-API-Version"))
 
+    def test_anonymous_access_does_not_open_a_registry_that_forces_basic_auth(self):
+        anonymous = f"{URL}/service/rest/v1/security/anonymous"
+        status, _, body = call("GET", anonymous)
+        self.assertEqual(200, status, body[:300])
+        before = json.loads(body)
+        status, _, body = call("PUT", anonymous, {**before, "enabled": True})
+        self.assertEqual(200, status, body[:300])
+        try:
+            for url in (f"http://{REGISTRY}/v2/", f"http://{REGISTRY}/v2/any/app/manifests/1.0",
+                        f"{URL}/repository/{REPOSITORY}/v2/"):
+                status, headers, _ = call("GET", url, user=None)
+                self.assertEqual(401, status, url)
+                self.assertIn("basic", headers.get("WWW-Authenticate", "").lower())
+        finally:
+            status, _, body = call("PUT", anonymous, before)
+            self.assertEqual(200, status, body[:300])
+
+    def test_an_upload_session_is_unknown_to_other_images(self):
+        mine, other = (f"http://{REGISTRY}/v2/{uuid.uuid4()}/app/blobs/uploads/" for _ in range(2))
+        status, headers, _ = call("POST", mine, b"")
+        self.assertEqual(202, status)
+        session = headers["Docker-Upload-UUID"]
+        self.assertEqual(404, call("PATCH", other + session, b"x", content_type="application/octet-stream")[0])
+        self.assertEqual(404, call("DELETE", other + session)[0])
+        self.assertEqual(204, call("GET", mine + session)[0])
+        self.assertEqual(204, call("DELETE", mine + session)[0])
+
+    def test_encoded_names_reach_the_application_but_hidden_traversal_does_not(self):
+        roles = f"{URL}/service/rest/v1/security/roles/"
+        for name in ("no%2Fsuch", "no%25such"):
+            self.assertEqual(404, call("GET", roles + name)[0], name)
+        self.assertEqual(400, call("GET", f"{URL}/repository/{REPOSITORY}/%2e%2e/{REPOSITORY}/v2/")[0])
+        self.assertEqual(404, call("GET", f"http://{REGISTRY}/v2/a%2Fb/tags/list")[0])
+
     def test_forja_project_push_search_pull_delete(self):
         project = str(uuid.uuid4())
         image = f"{REGISTRY}/{project}/app:1.0"

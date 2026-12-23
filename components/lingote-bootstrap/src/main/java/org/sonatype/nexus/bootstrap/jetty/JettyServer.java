@@ -48,14 +48,6 @@ public class JettyServer
 {
   private static final Logger log = LoggerFactory.getLogger(JettyServer.class);
 
-  static {
-    // Jetty 12 may see the OSGi bundle URL for its own resource class and
-    // register PathResourceFactory for `bundle`. That provider expects a NIO
-    // filesystem and fails with FileSystemNotFoundException for bundle URLs.
-    // OSGi owns this protocol, so resource access must go through URL handlers.
-    ResourceFactory.registerResourceFactory("bundle", new URLResourceFactory());
-  }
-
   private final ClassLoader classLoader;
 
   private final Map<String, String> properties;
@@ -81,6 +73,12 @@ public class JettyServer
       throw new NullPointerException();
     }
     this.args = args;
+
+    // Jetty 12 may see the OSGi bundle URL for its own resource class and
+    // register PathResourceFactory for `bundle`. That provider expects a NIO
+    // filesystem and fails with FileSystemNotFoundException for bundle URLs.
+    // OSGi owns this protocol, so resource access must go through URL handlers.
+    ResourceFactory.registerResourceFactory("bundle", new URLResourceFactory());
   }
 
   private Exception propagateThrowable(final Throwable e) throws Exception {

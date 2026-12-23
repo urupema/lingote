@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
@@ -30,6 +31,14 @@ public class DockerUploads
 
   public DockerUploads(final Path root) {
     this.root = root;
+  }
+
+  /**
+   * The sessions of image {@code name} under a repository's {@code root}, so that a session id is of no use to a
+   * client that may only write to another image.
+   */
+  static DockerUploads forImage(final Path root, final String name) {
+    return new DockerUploads(root.resolve(sha256(name.getBytes(StandardCharsets.UTF_8)).substring("sha256:".length())));
   }
 
   public String start() throws IOException {

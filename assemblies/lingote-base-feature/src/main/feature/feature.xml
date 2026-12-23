@@ -37,11 +37,6 @@
     <bundle>wrap:${mvn:json-patch}$overwrite=merge&amp;Import-Package=*</bundle>
 
     <!--
-    Relax Shiro-Guice import constraints to workaround a bad import range for javax.annotation
-    -->
-    <bundle>wrap:${mvn:shiro-guice}$overwrite=merge&amp;Import-Package=*</bundle>
-
-    <!--
     Relax Guice import constraints to workaround a bad import range for javax.annotation,
     also prevent errant imports of com.google.inject.*
     -->

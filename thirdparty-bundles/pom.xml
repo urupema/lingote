@@ -30,6 +30,7 @@
 
   <modules>
     <module>elasticsearch</module>
+    <module>shiro</module>
   </modules>
 
   <dependencyManagement>
@@ -51,6 +52,23 @@
         <groupId>org.sonatype.nexus.bundles</groupId>
         <artifactId>org.sonatype.nexus.bundles.elasticsearch</artifactId>
         <version>3.76.1-01</version>
+      </dependency>
+
+      <dependency>
+        <groupId>org.sonatype.nexus.bundles</groupId>
+        <artifactId>org.sonatype.nexus.bundles.shiro</artifactId>
+        <version>3.76.1-01</version>
+        <exclusions>
+          <!-- embedded and relocated; the originals need jakarta.servlet -->
+          <exclusion>
+            <groupId>org.apache.shiro</groupId>
+            <artifactId>shiro-web</artifactId>
+          </exclusion>
+          <exclusion>
+            <groupId>org.apache.shiro</groupId>
+            <artifactId>shiro-guice</artifactId>
+          </exclusion>
+        </exclusions>
       </dependency>
 
     </dependencies>

@@ -44,7 +44,7 @@ public class DockerContentFacetImpl
 
   private final ApplicationDirectories directories;
 
-  private DockerUploads uploads;
+  private Path uploads;
 
   @Inject
   public DockerContentFacetImpl(
@@ -58,13 +58,13 @@ public class DockerContentFacetImpl
   @Override
   protected void doInit(final Configuration configuration) throws Exception {
     super.doInit(configuration);
-    uploads = new DockerUploads(
-        directories.getTemporaryDirectory().toPath().resolve("docker-uploads").resolve(getRepository().getName()));
+    uploads =
+        directories.getTemporaryDirectory().toPath().resolve("docker-uploads").resolve(getRepository().getName());
   }
 
   @Override
-  public DockerUploads uploads() {
-    return uploads;
+  public DockerUploads uploads(final String name) {
+    return DockerUploads.forImage(uploads, name);
   }
 
   @Override

@@ -808,7 +808,6 @@
               <id>paranamer</id>
               <id>httpcore</id>
               <id>httpclient</id>
-              <id>shiro-guice</id>
               <id>metrics-guice</id>
               <id>simpleclient_dropwizard</id>
               <id>quartz</id>

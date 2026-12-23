@@ -18,18 +18,26 @@ import java.io.InputStream;
 import java.lang.reflect.Field;
 import java.net.HttpURLConnection;
 import java.net.ServerSocket;
+import java.net.Socket;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.security.KeyStore;
 import java.util.HashMap;
 import java.util.Map;
 
+import javax.net.ssl.HttpsURLConnection;
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.TrustManagerFactory;
 import javax.servlet.Filter;
 import javax.servlet.FilterChain;
 import javax.servlet.FilterConfig;
 import javax.servlet.ServletRequest;
 import javax.servlet.ServletResponse;
+import javax.servlet.http.HttpServletRequest;
 
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 import org.eclipse.jetty.util.Index.Mutable;
 import org.eclipse.jetty.util.resource.ResourceFactory;
 import org.eclipse.jetty.util.resource.PathResourceFactory;
@@ -45,6 +53,9 @@ import static org.hamcrest.Matchers.startsWith;
  */
 public class JettyServerBootTest
 {
+  @Rule
+  public TemporaryFolder temp = new TemporaryFolder();
+
   private static final File OVERLAY_JETTY =
       new File("../../assemblies/lingote-base-overlay/src/main/resources/overlay/etc/jetty");
 
@@ -64,7 +75,10 @@ public class JettyServerBootTest
         throws IOException
     {
       response.setContentType("text/plain");
-      response.getWriter().print("servlet-" + request.getServletContext().getMajorVersion());
+      HttpServletRequest http = (HttpServletRequest) request;
+      response.getWriter().print("/probe".equals(http.getRequestURI())
+          ? "servlet-" + request.getServletContext().getMajorVersion()
+          : http.getScheme() + " " + http.getServletPath());
     }
   }
 
@@ -109,6 +123,91 @@ public class JettyServerBootTest
     }
     finally {
       server.stop();
+    }
+  }
+
+  /**
+   * Repository paths and REST ids legitimately carry escaped slashes, escaped percents and empty segments.
+   * Escaped dot segments and path parameters on dot segments stay refused: they can hide a path from security filters.
+   */
+  @Test
+  public void packagedJettyConfigServesEncodedRepositoryPathsButNotHiddenTraversal() throws Exception {
+    int port = freePort();
+    JettyServer server = new JettyServer(getClass().getClassLoader(), properties(port), new String[]{
+        overlay("jetty.xml"), overlay("jetty-http.xml")});
+    server.start(true, null);
+    try {
+      assertThat(rawGet(port, "/repository/raw/a%2Fb.txt"), is("200 http /repository/raw/a/b.txt"));
+      assertThat(rawGet(port, "/repository/raw/a%25b.txt"), is("200 http /repository/raw/a%b.txt"));
+      assertThat(rawGet(port, "/repository/raw//b.txt"), is("200 http /repository/raw//b.txt"));
+
+      assertThat(rawGet(port, "/repository/raw/%2e%2e/b.txt"), startsWith("400"));
+      assertThat(rawGet(port, "/repository/raw/..;/b.txt"), startsWith("400"));
+      assertThat(rawGet(port, "/repository/raw/a%5Cb.txt"), startsWith("400"));
+    }
+    finally {
+      server.stop();
+    }
+  }
+
+  @Test
+  public void packagedJettyHttpsConfigServesTls() throws Exception {
+    File ssl = temp.newFolder("ssl");
+    File keystore = new File(ssl, "keystore.jks");
+    Process keytool = new ProcessBuilder(System.getProperty("java.home") + "/bin/keytool", "-genkeypair", "-alias",
+        "jetty", "-keyalg", "RSA", "-keysize", "2048", "-dname", "CN=localhost", "-storetype", "JKS", "-keystore",
+        keystore.getPath(), "-storepass", "password", "-keypass", "password").redirectErrorStream(true).start();
+    keytool.getInputStream().readAllBytes();
+    assertThat(keytool.waitFor(), is(0));
+
+    int sslPort = freePort();
+    Map<String, String> props = properties(freePort());
+    props.put("application-port-ssl", String.valueOf(sslPort));
+    props.put("ssl.etc", ssl.getPath());
+    JettyServer server = new JettyServer(getClass().getClassLoader(), props, new String[]{
+        overlay("jetty.xml"), overlay("jetty-http.xml"), overlay("jetty-https.xml")});
+    server.start(true, null);
+    try {
+      KeyStore trusted = KeyStore.getInstance(keystore, "password".toCharArray());
+      TrustManagerFactory trust = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
+      trust.init(trusted);
+      SSLContext tls = SSLContext.getInstance("TLS");
+      tls.init(null, trust.getTrustManagers(), null);
+      HttpsURLConnection connection =
+          (HttpsURLConnection) new URL("https://localhost:" + sslPort + "/secure").openConnection();
+      connection.setSSLSocketFactory(tls.getSocketFactory());
+      assertThat(connection.getResponseCode(), is(200));
+      assertThat(connection.getHeaderField("Strict-Transport-Security"), startsWith("max-age=7776000"));
+      try (InputStream in = connection.getInputStream()) {
+        assertThat(new String(in.readAllBytes(), StandardCharsets.UTF_8), is("https /secure"));
+      }
+    }
+    finally {
+      server.stop();
+    }
+  }
+
+  private static String overlay(final String name) throws IOException {
+    return new File(OVERLAY_JETTY, name).getCanonicalPath();
+  }
+
+  private Map<String, String> properties(final int port) throws Exception {
+    Map<String, String> props = new HashMap<>();
+    props.put("jetty.etc", new File(getClass().getResource("nexus-web.xml").toURI()).getParent());
+    props.put("nexus-context-path", "/");
+    props.put("application-host", "127.0.0.1");
+    props.put("application-port", String.valueOf(port));
+    props.put("lingote.docker.port", String.valueOf(freePort()));
+    return props;
+  }
+
+  /** Sends the path untouched, unlike HTTP clients that normalize it; returns "status body". */
+  private static String rawGet(final int port, final String path) throws IOException {
+    try (Socket socket = new Socket("127.0.0.1", port)) {
+      socket.getOutputStream().write(
+          ("GET " + path + " HTTP/1.0\r\nHost: localhost\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+      String response = new String(socket.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+      return response.split(" ", 3)[1] + " " + response.substring(response.indexOf("\r\n\r\n") + 4);
     }
   }
 

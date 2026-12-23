@@ -20,7 +20,8 @@ import org.sonatype.nexus.repository.Facet;
 public interface DockerContentFacet
     extends Facet
 {
-  DockerUploads uploads();
+  /** The upload sessions of image {@code name}; a session is unknown under any other name. */
+  DockerUploads uploads(String name);
 
   Optional<DockerContent> blob(String name, String digest) throws IOException;
 

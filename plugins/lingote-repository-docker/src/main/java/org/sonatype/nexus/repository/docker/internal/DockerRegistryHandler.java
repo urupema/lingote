@@ -156,7 +156,7 @@ public class DockerRegistryHandler
   private Response startUpload(final DockerContentFacet store, final String name, final Request request)
       throws IOException
   {
-    DockerUploads uploads = store.uploads();
+    DockerUploads uploads = store.uploads(name);
     String id = uploads.start();
     String digest = request.getParameters().get("digest");
     if (digest != null) {
@@ -169,7 +169,7 @@ public class DockerRegistryHandler
   private Response upload(final DockerContentFacet store, final DockerPath path, final String method,
                           final Request request) throws IOException
   {
-    DockerUploads uploads = store.uploads();
+    DockerUploads uploads = store.uploads(path.name());
     String id = path.reference();
     switch (method) {
       case "GET": {
@@ -203,7 +203,7 @@ public class DockerRegistryHandler
   private Response finishUpload(final DockerContentFacet store, final String name, final String id,
                                 final String digest, final Payload payload) throws IOException
   {
-    DockerUploads uploads = store.uploads();
+    DockerUploads uploads = store.uploads(name);
     if (!DockerPath.isDigest(digest)) {
       uploads.cancel(id);
       return error(400, "DIGEST_INVALID", "a sha256 digest parameter is required");

@@ -1,6 +1,7 @@
 """Contracts for the repository's CI and security workflows."""
 
 from pathlib import Path
+from xml.etree import ElementTree
 import unittest
 
 
@@ -194,6 +195,17 @@ class AutomationContractTest(unittest.TestCase):
         self.assertEqual([], [v for n, v in locked if n == "minimatch" and numbers(v)[0] in (7, 9, 10)])
         # glob 10.x-13.x CLI advisories are fixed only in 14+; 6.x/7.x are unaffected.
         self.assertEqual([], [v for n, v in locked if n == "glob" and 10 <= numbers(v)[0] < 14])
+
+    def test_trivy_can_see_the_shiro_modules_embedded_in_the_bundle(self) -> None:
+        """Trivy skips optional dependencies, so an optional one would never be reported again."""
+        ns = {"m": "http://maven.apache.org/POM/4.0.0"}
+        pom = ElementTree.parse(ROOT / "thirdparty-bundles/shiro/pom.xml")
+        optional = {
+            dependency.findtext("m:artifactId", namespaces=ns): dependency.findtext("m:optional", "false", ns)
+            for dependency in pom.findall("m:dependencies/m:dependency", ns)
+        }
+        self.assertEqual("false", optional.get("shiro-web"))
+        self.assertEqual("false", optional.get("shiro-guice"))
 
 
 if __name__ == "__main__":

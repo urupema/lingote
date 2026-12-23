@@ -82,13 +82,14 @@ public class RequestLogImpl2Test
     requestLog.start();
     try {
       requestLog.log(request, response, 1234L);
+      requestLog.log(request, response, 1234L);
     }
     finally {
       requestLog.stop();
     }
 
     List<String> lines = Files.readAllLines(log.toPath(), StandardCharsets.UTF_8);
-    assertThat(lines, hasSize(1));
+    assertThat(lines, hasSize(2));
     assertTrue(lines.get(0), lines.get(0).matches(
         "10\\.0\\.0\\.7 - admin \\[\\d{2}/[A-Z][a-z]{2}/\\d{4}:\\d{2}:\\d{2}:\\d{2} [+-]\\d{4}\\] " +
             "\"GET /repository/maven/a\\.jar\\?x=1 HTTP/1\\.1\" 200 - 1234 \\d+ \"curl/8\" \\[" +

@@ -16,11 +16,15 @@ import java.lang.reflect.Field;
 
 import org.sonatype.goodies.testsupport.TestSupport;
 
+import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.LoggerContext;
 import ch.qos.logback.classic.spi.LogbackServiceProvider;
+import ch.qos.logback.classic.spi.LoggingEvent;
 import org.junit.Test;
+import org.slf4j.MDC;
 
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.hasEntry;
 import static org.hamcrest.Matchers.sameInstance;
 
 public class PaxLogbackContextTest
@@ -42,6 +46,28 @@ public class PaxLogbackContextTest
     finally {
       field.set(null, previous);
       ((LoggerContext) provider.getLoggerFactory()).stop();
+    }
+  }
+
+  /**
+   * The static Logback context starts with a private MDC adapter, so user ids and task log names put into the SLF4J
+   * MDC would never reach a log event.
+   */
+  @Test
+  public void logEventsSeeTheSlf4jMdc() {
+    LogbackServiceProvider provider = new LogbackServiceProvider();
+    provider.initialize();
+    LoggerContext context = (LoggerContext) provider.getLoggerFactory();
+    MDC.put("userId", "admin");
+    try {
+      PaxLogbackContext.bridgeMdc(context);
+
+      LoggingEvent event = new LoggingEvent("fqcn", context.getLogger("test"), Level.INFO, "message", null, null);
+      assertThat(event.getMDCPropertyMap(), hasEntry("userId", "admin"));
+    }
+    finally {
+      MDC.remove("userId");
+      context.stop();
     }
   }
 }

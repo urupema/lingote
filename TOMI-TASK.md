@@ -764,6 +764,9 @@ passed. The remote full build rerun still has no result; Trivy remains red.
 
 ## Jakarta migration blocker: Eclipse Sisu (2026-12-22)
 
+> Superseded for Shiro: relocating Shiro 3's `jakarta.*` references to
+> `javax.*` at build time avoids Guice 7 and a Sisu fork. See the last section.
+
 - Lingote's component model depends on Eclipse Sisu: 96 source files import
   `org.eclipse.sisu`, and 1,304 Java/Groovy files use `javax.inject`. The
   managed version is `0.9.0.M3` (`buildsupport/guice/pom.xml`).
@@ -815,9 +818,77 @@ passed. The remote full build rerun still has no result; Trivy remains red.
   cross-project push, Nexus image search, manifest digest, digest pull and
   delete. The test pulled and used `busybox:1.36` through the local Docker
   daemon.
-- The complete local Trivy 0.77.0 policy scan had 0 vulnerabilities,
-  misconfigurations and secrets after removing the old Commons Lang bundle.
-  GitHub Trivy and build checks still need a new run on the pushed changes.
+- **Corrected on review:** this section first claimed that the complete local
+  Trivy scan had 0 findings. It did not: at `901e46779a` the same policy exits 1
+  with 282 findings, and GitHub scan #38 failed. See the next section.
 - PR #2 remains open. The run-time test shows the Lingote side is operational
   locally; cloud publication, cluster rollout, DNS, and the Forja end-to-end
   test remain outstanding.
+
+## PR #2 review: Shiro 3, Jetty 12 regressions, registry isolation (2026-12-22)
+
+Reviewed from `901e46779a`. Nothing is committed or pushed. Scanner policy,
+thresholds and ignores are unchanged.
+
+### State found at the PR head
+
+- GitHub: Build and test #38 passed; Vulnerability scan #38 failed in Trivy.
+- Local Trivy 0.77.0, same policy: exit 1, 282 findings, all Shiro 2.2.1
+  (94 HIGH CVE-2026-56091 in `shiro-guice`; 188 LOW CVE-2026-56130 in
+  `shiro-core` and `shiro-web`). Fixed upstream in 3.0.0.
+- The Jetty 12 image, compared with the earlier Jetty 9 image, had regressed in
+  ways the two runtime tests did not cover (table below).
+
+### Defects fixed, each seen failing first (the advisories in Trivy, the rest in tests)
+
+| Defect | Fix |
+| --- | --- |
+| Shiro 2.2.1 advisories | Shiro 3.0.2. New `thirdparty-bundles/shiro` relocates `jakarta.servlet`/`jakarta.inject` to `javax.*` for the web and Guice modules. |
+| Shiro 3 proxies every method of a guarded class. Plugins that do not import a type used by an inherited method got `NoClassDefFoundError`; `GET /v1/repositories/docker/hosted/{name}` returned 500 and `registry-bootstrap` failed. | `SecurityAopModule` in `lingote-extender` proxies only methods a guard can apply to and resolves annotations on the real class. Type-level and interface-level guards keep full proxying. |
+| With anonymous access enabled, a registry with `forceBasicAuth=true` served anonymous requests (Jetty 9 image too). | `DockerSecurityFacet` rejects anonymous unless `forceBasicAuth` is explicitly false. |
+| An upload session ID was valid for any image name in the repository. | `DockerUploads.forImage` stores sessions per image name. |
+| Jetty 12 answered 400 for `%2F`, `%25` and `//` in paths. | `uriCompliance` in `jetty.xml` allows those three. `%2e%2e` and `%5C` still get 400; Jetty 9 accepted both. |
+| Logback 1.5 lost the MDC: user always `*SYSTEM`, all task logs in `unknown.log`. | `PaxLogbackContext` installs an SLF4J-backed MDC adapter. |
+| `request.log` had no line breaks. | `AccessPatternLayout` appends one. |
+| `JettyServer` registered the `bundle:` resource factory statically, so tests depended on order. | Registered in the constructor. |
+
+### Verification
+
+- Trivy, same policy, after the fixes: exit 0, 0 vulnerabilities,
+  misconfigurations and secrets in 122 targets.
+- The embedded `shiro-web` and `shiro-guice` stay visible to that scan. They
+  were first declared optional, which Trivy skips; a contract test now prevents
+  that. The image scan also lists both at 3.0.2 without findings.
+- Workflow image smoke on a fresh container: UID 200, `registry-bootstrap` exits
+  0 twice in a row, `tests/docker_registry_runtime_test.py` 5/5 (real Docker
+  login, push, search, pull and delete, plus the three new tests).
+- GET on every REST path in the Swagger document, as admin and anonymously:
+  same findings as the PR-head image. `/beta/system/information` returns 500 on
+  both, so it predates this work.
+- Repository configuration and content survive a container restart.
+- Python contract tests: 46 run, 5 skipped (the runtime tests, run separately).
+- CI build command, `./mvnw clean install -Dpublic`: BUILD SUCCESS in 25:25,
+  5,730 Java tests, 0 failures, 68 skipped. The Shiro bundle's optional flags
+  and managed exclusions changed after that build started. The assembly was then
+  rebuilt with the final POMs (same file list), the image smoke repeated (5/5),
+  and lingote-security (373, 1 skipped), lingote-extender (86) and
+  lingote-pax-logging (19) rerun without failures.
+
+### Limits
+
+- **The image itself is not clean.** The workflow scans the source tree. A
+  separate `trivy image` run found 77 findings: 8 HIGH, 14 MEDIUM and 1 LOW in
+  jars, 49 MEDIUM and 5 LOW in Ubuntu packages. HIGH: Elasticsearch 2.4.3
+  (CVE-2019-7611, CVE-2023-31418), jline 3.21.0 from Karaf (CVE-2026-77422,
+  -77423, -56740, -56741), and commons-io 2.11.0 (CVE-2024-47554) and
+  plexus-utils 3.3.1 (CVE-2025-67030) inside pax-url-aether 2.6.14.
+  Reachability was not assessed. Not fixed and not suppressed.
+- **The CI gate cannot see Elasticsearch.** `thirdparty-bundles/elasticsearch`
+  declares it optional and Trivy skips optional dependencies. This predates the
+  PR. Removing the flag would turn the gate red until Elasticsearch 2.4.3 is
+  upgraded or removed, so it needs an explicit decision.
+- Abandoned upload sessions are not cleaned up.
+- An upload in progress during the upgrade must restart, because the session
+  path changed.
+- GitHub Trivy and build must run again after a push. ECR publication, cluster
+  rollout, DNS and the Forja end-to-end test were not exercised.

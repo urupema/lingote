@@ -19,11 +19,13 @@ import java.util.function.Supplier;
 import org.sonatype.nexus.pax.logging.NexusThreadConverter;
 import org.sonatype.nexus.pax.logging.NexusUserIdConverter;
 
+import ch.qos.logback.core.CoreConstants;
 import ch.qos.logback.core.pattern.DynamicConverter;
 import ch.qos.logback.core.pattern.PatternLayoutBase;
 
 /**
- * Pattern layout for Jetty 9 request log lines, supporting the conversion words used by logback-access.xml.
+ * Pattern layout for request log lines, supporting the conversion words used by logback-access.xml. The line end is
+ * implied, as in logback-access.
  *
  * @since 3.0
  */
@@ -64,6 +66,6 @@ public class AccessPatternLayout
 
   @Override
   public String doLayout(final AccessEvent event) {
-    return isStarted() ? writeLoopOnConverters(event) : null;
+    return isStarted() ? writeLoopOnConverters(event) + CoreConstants.LINE_SEPARATOR : null;
   }
 }

@@ -16,6 +16,7 @@ import java.lang.reflect.Field;
 
 import ch.qos.logback.classic.LoggerContext;
 import ch.qos.logback.classic.spi.LogbackServiceProvider;
+import org.ops4j.pax.logging.logback.internal.Slf4jLogbackMDCAdapter;
 
 /** Provides the LoggerContext owned by the embedded Pax Logging backend. */
 public final class PaxLogbackContext
@@ -37,5 +38,13 @@ public final class PaxLogbackContext
     catch (ReflectiveOperationException e) {
       throw new IllegalStateException("Unable to access the Logback context owned by Pax Logging", e);
     }
+  }
+
+  /**
+   * Makes log events read the SLF4J MDC. Pax Logging only does this for the contexts it creates itself; the static
+   * context we run with keeps a private MDC, which loses user ids and the per-task log discriminator.
+   */
+  static void bridgeMdc(final LoggerContext context) {
+    context.setMDCAdapter(new Slf4jLogbackMDCAdapter());
   }
 }

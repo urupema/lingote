@@ -69,7 +69,7 @@ public class DockerRegistryHandlerTest
     when(repository.facet(DockerContentFacet.class)).thenReturn(new FakeFacet()
     {
       @Override
-      public DockerUploads uploads() {
+      public DockerUploads uploads(final String name) {
         return uploads;
       }
 

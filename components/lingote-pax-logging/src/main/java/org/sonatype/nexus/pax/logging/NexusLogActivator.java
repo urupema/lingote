@@ -42,7 +42,9 @@ public class NexusLogActivator
   public void start(final BundleContext bundleContext) throws Exception {
     super.start(bundleContext);
     this.context = bundleContext;
-    loggerContextRegistration = bundleContext.registerService(LoggerContext.class, PaxLogbackContext.get(), null);
+    LoggerContext loggerContext = PaxLogbackContext.get();
+    PaxLogbackContext.bridgeMdc(loggerContext);
+    loggerContextRegistration = bundleContext.registerService(LoggerContext.class, loggerContext, null);
     LoggerFactory.getLogger(NexusLogActivator.class).info("start");
     setInstance(this);
   }
