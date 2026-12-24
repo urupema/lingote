@@ -8,13 +8,16 @@ package org.sonatype.nexus.repository.docker.internal;
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.util.HexFormat;
+
+import org.sonatype.nexus.common.hash.HashAlgorithm;
 
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
+
+import com.google.common.hash.Hashing;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
@@ -40,8 +43,13 @@ public class DockerUploadsTest
     assertThat(uploads.append(id, stream("world")).getAsLong(), is(11L));
     assertThat(uploads.size(id).getAsLong(), is(11L));
 
-    Path file = uploads.finish(id, digestOf("hello world".getBytes(StandardCharsets.UTF_8))).orElseThrow();
-    assertThat(Files.readString(file), is("hello world"));
+    DockerUploads.FinishedUpload finished =
+        uploads.finish(id, digestOf("hello world".getBytes(StandardCharsets.UTF_8))).orElseThrow();
+    assertThat(Files.readString(finished.file()), is("hello world"));
+    assertThat(finished.size(), is(11L));
+    byte[] content = "hello world".getBytes(StandardCharsets.UTF_8);
+    assertThat(finished.hashes().get(HashAlgorithm.SHA1), is(Hashing.sha1().hashBytes(content)));
+    assertThat(finished.hashes().get(HashAlgorithm.SHA256), is(Hashing.sha256().hashBytes(content)));
     uploads.cancel(id);
     assertThat(uploads.size(id).isPresent(), is(false));
   }
@@ -52,6 +60,46 @@ public class DockerUploadsTest
     String id = uploads.start();
     uploads.append(id, stream("data"));
     uploads.finish(id, "sha256:" + "0".repeat(64));
+  }
+
+  @Test
+  public void restoresHashesForAnUploadSessionAfterRestart() throws Exception {
+    DockerUploads uploads = new DockerUploads(folder.getRoot().toPath());
+    String id = uploads.start();
+    uploads.append(id, stream("large layer"));
+
+    DockerUploads restarted = new DockerUploads(folder.getRoot().toPath());
+    DockerUploads.FinishedUpload finished =
+        restarted.finish(id, digestOf("large layer".getBytes(StandardCharsets.UTF_8))).orElseThrow();
+
+    assertThat(finished.size(), is(11L));
+    assertThat(finished.hashes().get(HashAlgorithm.SHA1),
+        is(Hashing.sha1().hashBytes("large layer".getBytes(StandardCharsets.UTF_8))));
+  }
+
+  @Test
+  public void repeatingFinishReturnsTheSameHashes() throws Exception {
+    DockerUploads uploads = new DockerUploads(folder.getRoot().toPath());
+    String id = uploads.start();
+    uploads.append(id, stream("retry"));
+    String digest = digestOf("retry".getBytes(StandardCharsets.UTF_8));
+
+    DockerUploads.FinishedUpload first = uploads.finish(id, digest).orElseThrow();
+    DockerUploads.FinishedUpload second = uploads.finish(id, digest).orElseThrow();
+
+    assertThat(second, is(first));
+  }
+
+  @Test
+  public void cancellationAfterRestartRemovesTheUploadFile() throws Exception {
+    DockerUploads uploads = new DockerUploads(folder.getRoot().toPath());
+    String id = uploads.start();
+    uploads.append(id, stream("cancel me"));
+
+    DockerUploads restarted = new DockerUploads(folder.getRoot().toPath());
+    restarted.cancel(id);
+
+    assertThat(Files.exists(folder.getRoot().toPath().resolve(id)), is(false));
   }
 
   @Test

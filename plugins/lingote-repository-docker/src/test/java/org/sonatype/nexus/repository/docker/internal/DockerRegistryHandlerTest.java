@@ -8,7 +8,6 @@ package org.sonatype.nexus.repository.docker.internal;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -17,6 +16,7 @@ import java.util.Optional;
 import java.util.TreeMap;
 
 import org.sonatype.goodies.testsupport.TestSupport;
+import org.sonatype.nexus.common.hash.HashAlgorithm;
 import org.sonatype.nexus.repository.FacetSupport;
 import org.sonatype.nexus.repository.Repository;
 import org.sonatype.nexus.repository.view.Content;
@@ -79,8 +79,12 @@ public class DockerRegistryHandlerTest
       }
 
       @Override
-      public void putBlob(final String name, final String digest, final Path file) throws IOException {
-        stored.put(DockerPath.blobPath(name, digest), Files.readAllBytes(file));
+      public void putBlob(final String name, final String digest, final DockerUploads.FinishedUpload upload)
+          throws IOException
+      {
+        assertThat(upload.hashes().get(HashAlgorithm.SHA256).toString(),
+            is(digest.substring("sha256:".length())));
+        stored.put(DockerPath.blobPath(name, digest), Files.readAllBytes(upload.file()));
       }
 
       @Override

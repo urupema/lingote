@@ -10,10 +10,12 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 
 import javax.inject.Inject;
 import javax.inject.Named;
 
+import org.sonatype.nexus.blobstore.api.Blob;
 import org.sonatype.nexus.common.app.ApplicationDirectories;
 import org.sonatype.nexus.repository.config.Configuration;
 import org.sonatype.nexus.repository.content.facet.ContentFacetSupport;
@@ -26,6 +28,8 @@ import com.google.common.collect.ImmutableList;
 
 import static org.sonatype.nexus.common.hash.HashAlgorithm.SHA1;
 import static org.sonatype.nexus.common.hash.HashAlgorithm.SHA256;
+import static org.sonatype.nexus.blobstore.api.BlobStore.CONTENT_TYPE_HEADER;
+import static org.sonatype.nexus.repository.view.ContentTypes.APPLICATION_OCTET_STREAM;
 
 /**
  * Registry content in the repository's own store. A tag is a component
@@ -46,6 +50,8 @@ public class DockerContentFacetImpl
 
   private Path uploads;
 
+  private final Map<String, DockerUploads> uploadSessions = new ConcurrentHashMap<>();
+
   @Inject
   public DockerContentFacetImpl(
       @Named(DockerFormat.NAME) final FormatStoreManager formatStoreManager,
@@ -58,13 +64,12 @@ public class DockerContentFacetImpl
   @Override
   protected void doInit(final Configuration configuration) throws Exception {
     super.doInit(configuration);
-    uploads =
-        directories.getTemporaryDirectory().toPath().resolve("docker-uploads").resolve(getRepository().getName());
+    uploads = directories.getTemporaryDirectory().toPath().resolve("docker-uploads").resolve(getRepository().getName());
   }
 
   @Override
   public DockerUploads uploads(final String name) {
-    return DockerUploads.forImage(uploads, name);
+    return uploadSessions.computeIfAbsent(name, image -> DockerUploads.forImage(uploads, image));
   }
 
   @Override
@@ -74,13 +79,15 @@ public class DockerContentFacetImpl
   }
 
   @Override
-  public void putBlob(final String name, final String digest, final Path file) throws IOException {
+  public void putBlob(final String name, final String digest, final DockerUploads.FinishedUpload upload)
+      throws IOException
+  {
     if (blob(name, digest).isPresent()) {
       return;
     }
-    try (TempBlob blob = blobs().ingest(file, "application/octet-stream", HASHING, false)) {
-      assets().path(DockerPath.blobPath(name, digest)).kind("blob").blob(blob).save();
-    }
+    Blob blob = blobs().ingest(upload.file(), Map.of(CONTENT_TYPE_HEADER, APPLICATION_OCTET_STREAM),
+        upload.hashes().get(SHA1), upload.size());
+    assets().path(DockerPath.blobPath(name, digest)).kind("blob").blob(blob, upload.hashes()).save();
   }
 
   @Override
