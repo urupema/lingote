@@ -7,7 +7,6 @@ package org.sonatype.nexus.repository.docker.internal;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalLong;
@@ -212,11 +211,11 @@ public class DockerRegistryHandler
       return uploadUnknown();
     }
     try {
-      Optional<Path> file = uploads.finish(id, digest);
-      if (file.isEmpty()) {
+      Optional<DockerUploads.FinishedUpload> finished = uploads.finish(id, digest);
+      if (finished.isEmpty()) {
         return uploadUnknown();
       }
-      store.putBlob(name, digest, file.get());
+      store.putBlob(name, digest, finished.get());
     }
     catch (IllegalArgumentException e) {
       return error(400, "DIGEST_INVALID", "provided digest did not match uploaded content");

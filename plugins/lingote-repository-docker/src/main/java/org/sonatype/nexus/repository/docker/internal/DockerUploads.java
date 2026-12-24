@@ -9,17 +9,23 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
-import java.security.DigestInputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.HashMap;
 import java.util.HexFormat;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+import org.sonatype.nexus.common.hash.HashAlgorithm;
+
+import com.google.common.hash.HashCode;
+import com.google.common.hash.Hasher;
 
 /**
  * Blob upload sessions, one file per session under {@code root}. Sessions live on the local disk
@@ -27,7 +33,11 @@ import java.util.UUID;
  */
 public class DockerUploads
 {
+  private static final int BUFFER_SIZE = 64 * 1024;
+
   private final Path root;
+
+  private final Map<String, Upload> uploads = new ConcurrentHashMap<>();
 
   public DockerUploads(final Path root) {
     this.root = root;
@@ -38,62 +48,129 @@ public class DockerUploads
    * client that may only write to another image.
    */
   static DockerUploads forImage(final Path root, final String name) {
-    return new DockerUploads(root.resolve(sha256(name.getBytes(StandardCharsets.UTF_8)).substring("sha256:".length())));
+    return new DockerUploads(root.resolve(sha256(name.getBytes(java.nio.charset.StandardCharsets.UTF_8))
+        .substring("sha256:".length())));
   }
 
   public String start() throws IOException {
     Files.createDirectories(root);
     String id = UUID.randomUUID().toString();
-    Files.createFile(root.resolve(id));
+    Path file = Files.createFile(root.resolve(id));
+    uploads.put(id, new Upload(file));
     return id;
   }
 
-  /** Appends {@code in} to the session; empty when there is no such session. */
+  /** Appends {@code in} to the session while calculating the content hashes. */
   public OptionalLong append(final String id, final InputStream in) throws IOException {
-    Optional<Path> file = file(id);
-    if (file.isEmpty()) {
+    Upload upload = upload(id);
+    if (upload == null) {
       return OptionalLong.empty();
     }
-    try (OutputStream out = Files.newOutputStream(file.get(), StandardOpenOption.APPEND)) {
-      in.transferTo(out);
+    synchronized (upload) {
+      if (upload.finished != null) {
+        throw new IllegalStateException("upload session is already finished");
+      }
+      try (OutputStream out = Files.newOutputStream(upload.file, StandardOpenOption.APPEND)) {
+        byte[] buffer = new byte[BUFFER_SIZE];
+        int length;
+        while ((length = in.read(buffer)) != -1) {
+          out.write(buffer, 0, length);
+          for (Hasher hasher : upload.hashers.values()) {
+            hasher.putBytes(buffer, 0, length);
+          }
+          upload.size += length;
+        }
+      }
+      return OptionalLong.of(upload.size);
     }
-    return OptionalLong.of(Files.size(file.get()));
   }
 
   public OptionalLong size(final String id) throws IOException {
-    Optional<Path> file = file(id);
-    return file.isEmpty() ? OptionalLong.empty() : OptionalLong.of(Files.size(file.get()));
+    Upload upload = upload(id);
+    if (upload == null) {
+      return OptionalLong.empty();
+    }
+    synchronized (upload) {
+      return OptionalLong.of(upload.size);
+    }
   }
 
   /**
-   * The session's file once its content hashes to {@code digest}; empty when there is no such session.
+   * The session's file and hashes once its content matches {@code digest}; empty when there is no such session.
+   * Hashes are maintained as bytes arrive so finishing a large upload does not reread the file.
    *
    * @throws IllegalArgumentException when the content does not match {@code digest}
    */
-  public Optional<Path> finish(final String id, final String digest) throws IOException {
-    Optional<Path> file = file(id);
-    if (file.isEmpty()) {
-      return file;
+  public Optional<FinishedUpload> finish(final String id, final String digest) throws IOException {
+    Upload upload = upload(id);
+    if (upload == null) {
+      return Optional.empty();
     }
-    if (!digest.equals(sha256(file.get()))) {
-      throw new IllegalArgumentException("upload does not match its digest");
+    synchronized (upload) {
+      Map<HashAlgorithm, HashCode> hashes = upload.finished == null
+          ? hashes(upload.hashers)
+          : upload.finished.hashes();
+      if (!digest.equals("sha256:" + hashes.get(HashAlgorithm.SHA256))) {
+        throw new IllegalArgumentException("upload does not match its digest");
+      }
+      if (upload.finished == null) {
+        upload.finished = new FinishedUpload(upload.file, upload.size, hashes);
+      }
+      return Optional.of(upload.finished);
     }
-    return file;
   }
 
   public void cancel(final String id) throws IOException {
-    Optional<Path> file = file(id);
-    if (file.isPresent()) {
-      Files.deleteIfExists(file.get());
+    if (!DockerPath.isUuid(id)) {
+      return;
+    }
+    Upload upload = uploads.remove(id);
+    if (upload == null) {
+      Files.deleteIfExists(root.resolve(id));
+    }
+    else {
+      synchronized (upload) {
+        Files.deleteIfExists(upload.file);
+      }
     }
   }
 
-  private Optional<Path> file(final String id) {
+  private Upload upload(final String id) throws IOException {
     if (!DockerPath.isUuid(id)) {
-      return Optional.empty();
+      return null;
+    }
+    Upload upload = uploads.get(id);
+    if (upload != null) {
+      return upload;
     }
     Path file = root.resolve(id);
-    return Files.isRegularFile(file) ? Optional.of(file) : Optional.empty();
+    if (!Files.isRegularFile(file)) {
+      return null;
+    }
+    Upload restored = restore(file);
+    Upload previous = uploads.putIfAbsent(id, restored);
+    return previous == null ? restored : previous;
+  }
+
+  private static Upload restore(final Path file) throws IOException {
+    Upload upload = new Upload(file);
+    try (InputStream in = Files.newInputStream(file)) {
+      byte[] buffer = new byte[BUFFER_SIZE];
+      int length;
+      while ((length = in.read(buffer)) != -1) {
+        for (Hasher hasher : upload.hashers.values()) {
+          hasher.putBytes(buffer, 0, length);
+        }
+        upload.size += length;
+      }
+    }
+    return upload;
+  }
+
+  private static Map<HashAlgorithm, HashCode> hashes(final Map<HashAlgorithm, Hasher> hashers) {
+    Map<HashAlgorithm, HashCode> hashes = new HashMap<>();
+    hashers.forEach((algorithm, hasher) -> hashes.put(algorithm, hasher.hash()));
+    return Map.copyOf(hashes);
   }
 
   static String sha256(final byte[] data) {
@@ -101,21 +178,31 @@ public class DockerUploads
       return "sha256:" + HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(data));
     }
     catch (NoSuchAlgorithmException e) {
-      throw new IllegalStateException(e);
+      throw new UncheckedIOException(new IOException(e));
     }
   }
 
-  static String sha256(final Path file) throws IOException {
-    MessageDigest sha;
-    try {
-      sha = MessageDigest.getInstance("SHA-256");
+  public record FinishedUpload(Path file, long size, Map<HashAlgorithm, HashCode> hashes)
+  {
+    public FinishedUpload {
+      hashes = Map.copyOf(hashes);
     }
-    catch (NoSuchAlgorithmException e) {
-      throw new UncheckedIOException(new IOException(e));
+  }
+
+  private static final class Upload
+  {
+    private final Path file;
+
+    private final Map<HashAlgorithm, Hasher> hashers = Map.of(
+        HashAlgorithm.SHA1, HashAlgorithm.SHA1.function().newHasher(),
+        HashAlgorithm.SHA256, HashAlgorithm.SHA256.function().newHasher());
+
+    private long size;
+
+    private FinishedUpload finished;
+
+    private Upload(final Path file) {
+      this.file = file;
     }
-    try (InputStream in = new DigestInputStream(Files.newInputStream(file), sha)) {
-      in.transferTo(OutputStream.nullOutputStream());
-    }
-    return "sha256:" + HexFormat.of().formatHex(sha.digest());
   }
 }

@@ -892,3 +892,13 @@ thresholds and ignores are unchanged.
   path changed.
 - GitHub Trivy and build must run again after a push. ECR publication, cluster
   rollout, DNS and the Forja end-to-end test were not exercised.
+
+## PR #3 large-layer commit and refreshed Trivy findings (2026-12-24)
+
+- Nexus logs for the 16.65 GB blob showed an initial `HttpEofException: Early EOF` and a successful retry after about 785 seconds. Docker timed out waiting for response headers. A later push succeeded because Nexus had already stored the blob.
+- PR #3 calculates SHA-1 and SHA-256 while upload chunks arrive and passes those hashes and the size into hard-link blob ingestion. Repeated finish requests return the same metadata. Restarted-upload cancellation deletes the temp file without rehashing it.
+- `plugins/lingote-repository-docker` tests passed with 34 tests. `git diff --check` passed.
+- GitHub run #42 is for code-only commit `c393714a4f3e500365b83aeccb266d626195cdda`, not the dependency changes below. Build and test passed. Vulnerability scan failed with six new database advisories.
+- Reproduced the same six findings locally with Trivy 0.77.0 and the repository workflow options. Updated root Yarn resolutions to SVGO 4.1.0, css-select 7.0.0 and postcss-selector-parser 6.1.6. The new lockfile selects domutils 4.1.2. The same local scan now reports zero vulnerabilities, misconfigurations and secrets.
+- Yarn immutable install and CoreUI production build passed. The full CoreUI Jest suite was attempted from this nested worktree and failed with duplicate React hook errors because a shared-component path resolved to the parent checkout. This result does not validate the dependency change. A fresh GitHub run after pushing is still required.
+- The registry fix is not deployed. PR #3 remains open until the refreshed remote security and build checks pass. Cluster rollout and a large-layer push against the updated live image remain outstanding.

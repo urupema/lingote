@@ -6,7 +6,6 @@
 package org.sonatype.nexus.repository.docker.internal;
 
 import java.io.IOException;
-import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 
@@ -26,7 +25,7 @@ public interface DockerContentFacet
   Optional<DockerContent> blob(String name, String digest) throws IOException;
 
   /** Stores a finished upload, already verified against {@code digest}. */
-  void putBlob(String name, String digest, Path file) throws IOException;
+  void putBlob(String name, String digest, DockerUploads.FinishedUpload upload) throws IOException;
 
   /** The manifest a tag or digest names. */
   Optional<DockerContent> manifest(String name, String reference) throws IOException;
