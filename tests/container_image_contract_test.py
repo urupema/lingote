@@ -13,9 +13,34 @@ WORKFLOW = ROOT / ".github" / "workflows" / "container-image.yml"
 BOOTSTRAP = ROOT / "packaging" / "oci" / "registry-bootstrap.sh"
 COMPOSE = ROOT / "compose.yaml"
 PREPARE_CONTEXT = ROOT / "packaging" / "oci" / "prepare-compose-context.sh"
+JETTY_HTTP = (
+    ROOT
+    / "assemblies"
+    / "lingote-base-overlay"
+    / "src"
+    / "main"
+    / "resources"
+    / "overlay"
+    / "etc"
+    / "jetty"
+    / "jetty-http.xml"
+)
 
 
 class ContainerImageContractTest(unittest.TestCase):
+    def test_docker_connector_allows_time_for_large_blob_commit(self):
+        content = JETTY_HTTP.read_text()
+        docker_connector = content.split('<New id="dockerConnector"', 1)[1]
+        self.assertIn(
+            '<Property name="lingote.docker.http.timeout" default="1800000"/>',
+            docker_connector,
+        )
+        self.assertNotIn('name="jetty.http.timeout"', docker_connector)
+        self.assertIn(
+            '<Property name="jetty.http.timeout" default="30000"/>',
+            content.split('<New id="dockerConnector"', 1)[0],
+        )
+
     def test_dockerfile_packages_only_the_assembled_template_zip(self):
         self.assertTrue(DOCKERFILE.is_file(), "OCI Dockerfile is missing")
         content = DOCKERFILE.read_text()

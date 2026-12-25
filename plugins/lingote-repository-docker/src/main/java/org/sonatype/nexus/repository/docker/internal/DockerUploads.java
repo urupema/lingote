@@ -75,9 +75,6 @@ public class DockerUploads
         int length;
         while ((length = in.read(buffer)) != -1) {
           out.write(buffer, 0, length);
-          for (Hasher hasher : upload.hashers.values()) {
-            hasher.putBytes(buffer, 0, length);
-          }
           upload.size += length;
         }
       }
@@ -107,14 +104,14 @@ public class DockerUploads
       return Optional.empty();
     }
     synchronized (upload) {
-      Map<HashAlgorithm, HashCode> hashes = upload.finished == null
-          ? hashes(upload.hashers)
-          : upload.finished.hashes();
-      if (!digest.equals("sha256:" + hashes.get(HashAlgorithm.SHA256))) {
-        throw new IllegalArgumentException("upload does not match its digest");
+      FinishedUpload finished = upload.finished == null ? hashFile(upload.file) : upload.finished;
+      String actualDigest = "sha256:" + finished.hashes().get(HashAlgorithm.SHA256);
+      if (!digest.equals(actualDigest)) {
+        throw new IllegalArgumentException("upload does not match its digest (expected " + digest
+            + ", calculated " + actualDigest + ", size " + finished.size() + " bytes)");
       }
       if (upload.finished == null) {
-        upload.finished = new FinishedUpload(upload.file, upload.size, hashes);
+        upload.finished = finished;
       }
       return Optional.of(upload.finished);
     }
@@ -154,16 +151,7 @@ public class DockerUploads
 
   private static Upload restore(final Path file) throws IOException {
     Upload upload = new Upload(file);
-    try (InputStream in = Files.newInputStream(file)) {
-      byte[] buffer = new byte[BUFFER_SIZE];
-      int length;
-      while ((length = in.read(buffer)) != -1) {
-        for (Hasher hasher : upload.hashers.values()) {
-          hasher.putBytes(buffer, 0, length);
-        }
-        upload.size += length;
-      }
-    }
+    upload.size = Files.size(file);
     return upload;
   }
 
@@ -171,6 +159,28 @@ public class DockerUploads
     Map<HashAlgorithm, HashCode> hashes = new HashMap<>();
     hashers.forEach((algorithm, hasher) -> hashes.put(algorithm, hasher.hash()));
     return Map.copyOf(hashes);
+  }
+
+  /**
+   * Hashes the committed bytes on disk, rather than trusting only the hashes of input buffers.
+   * This catches short writes, external modification, or storage corruption before ingest.
+   */
+  private static FinishedUpload hashFile(final Path file) throws IOException {
+    Map<HashAlgorithm, Hasher> hashers = Map.of(
+        HashAlgorithm.SHA1, HashAlgorithm.SHA1.function().newHasher(),
+        HashAlgorithm.SHA256, HashAlgorithm.SHA256.function().newHasher());
+    long size = 0;
+    try (InputStream in = Files.newInputStream(file)) {
+      byte[] buffer = new byte[BUFFER_SIZE];
+      int length;
+      while ((length = in.read(buffer)) != -1) {
+        for (Hasher hasher : hashers.values()) {
+          hasher.putBytes(buffer, 0, length);
+        }
+        size += length;
+      }
+    }
+    return new FinishedUpload(file, size, hashes(hashers));
   }
 
   static String sha256(final byte[] data) {
@@ -192,10 +202,6 @@ public class DockerUploads
   private static final class Upload
   {
     private final Path file;
-
-    private final Map<HashAlgorithm, Hasher> hashers = Map.of(
-        HashAlgorithm.SHA1, HashAlgorithm.SHA1.function().newHasher(),
-        HashAlgorithm.SHA256, HashAlgorithm.SHA256.function().newHasher());
 
     private long size;
 
