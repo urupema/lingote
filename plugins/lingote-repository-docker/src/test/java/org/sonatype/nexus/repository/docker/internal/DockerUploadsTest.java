@@ -6,9 +6,11 @@
 package org.sonatype.nexus.repository.docker.internal;
 
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.security.MessageDigest;
+import java.util.Arrays;
 import java.util.HexFormat;
 
 import org.sonatype.nexus.common.hash.HashAlgorithm;
@@ -88,6 +90,46 @@ public class DockerUploadsTest
     DockerUploads.FinishedUpload second = uploads.finish(id, digest).orElseThrow();
 
     assertThat(second, is(first));
+  }
+
+  @Test
+  public void finishVerifiesTheBytesActuallyStoredOnDisk() throws Exception {
+    DockerUploads uploads = new DockerUploads(folder.getRoot().toPath());
+    String id = uploads.start();
+    byte[] original = "validated input".getBytes(StandardCharsets.UTF_8);
+    uploads.append(id, new ByteArrayInputStream(original));
+    Files.write(folder.getRoot().toPath().resolve(id),
+        "changed on disk".getBytes(StandardCharsets.UTF_8));
+
+    try {
+      uploads.finish(id, digestOf(original));
+      throw new AssertionError("finish should reject content changed after upload");
+    }
+    catch (IllegalArgumentException expected) {
+      assertThat(expected.getMessage().contains("calculated sha256:"), is(true));
+    }
+  }
+
+  @Test
+  public void finishesMultipleLargeChunksUsingThePersistedContent() throws Exception {
+    DockerUploads uploads = new DockerUploads(folder.getRoot().toPath());
+    String id = uploads.start();
+    byte[] expected = new byte[12 * 1024 * 1024];
+    for (int i = 0; i < expected.length; i++) {
+      expected[i] = (byte) (i * 31 + i / 97);
+    }
+    ByteArrayOutputStream actual = new ByteArrayOutputStream(expected.length);
+    for (int offset = 0; offset < expected.length; offset += 4 * 1024 * 1024) {
+      int end = Math.min(offset + 4 * 1024 * 1024, expected.length);
+      byte[] chunk = Arrays.copyOfRange(expected, offset, end);
+      uploads.append(id, new ByteArrayInputStream(chunk));
+      actual.write(chunk);
+    }
+
+    DockerUploads.FinishedUpload finished = uploads.finish(id, digestOf(expected)).orElseThrow();
+    assertThat(finished.size(), is((long) expected.length));
+    assertThat(Files.readAllBytes(finished.file()), is(actual.toByteArray()));
+    assertThat(finished.hashes().get(HashAlgorithm.SHA1), is(Hashing.sha1().hashBytes(expected)));
   }
 
   @Test
