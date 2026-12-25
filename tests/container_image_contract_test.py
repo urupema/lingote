@@ -100,12 +100,18 @@ class ContainerImageContractTest(unittest.TestCase):
         self.assertTrue(BOOTSTRAP.is_file(), "registry bootstrap script is missing")
         script = BOOTSTRAP.read_text()
         self.assertIn("/service/rest/v1/repositories", script)
-        self.assertIn("/service/rest/v1/repositories/docker/hosted/lingote", script)
+        self.assertIn("ensure_repository docker/hosted lingote", script)
         # Lingote's registry authenticates Docker clients with Basic over the
         # Nexus realms; there is no DockerToken realm to activate.
         self.assertNotIn("DockerToken", script)
         self.assertIn('"forceBasicAuth": true', script)
         self.assertIn('"httpPort": 5000', script)
+        self.assertIn('ensure_repository npm/proxy npm-proxy', script)
+        self.assertIn('ensure_repository npm/group npm-public', script)
+        self.assertIn('https://registry.npmjs.org/', script)
+        self.assertIn('ensure_repository pypi/proxy pypi-proxy', script)
+        self.assertIn('ensure_repository pypi/group pypi-public', script)
+        self.assertIn('https://pypi.org/', script)
         self.assertIn("/service/rest/v1/security/anonymous", script)
         self.assertIn('"enabled": false', script)
 
@@ -120,7 +126,7 @@ class ContainerImageContractTest(unittest.TestCase):
                 "#!/bin/sh\n"
                 "printf '%s\\n' \"$*\" >> \"$CURL_LOG\"\n"
                 "case \"$*\" in\n"
-                "  *'/repositories/docker/hosted/lingote'*) printf 404 ;;\n"
+                "  *'/service/rest/v1/repositories/'*) printf 404 ;;\n"
                 "esac\n"
             )
             curl.chmod(0o755)
@@ -157,7 +163,7 @@ class ContainerImageContractTest(unittest.TestCase):
                 "#!/bin/sh\n"
                 "printf '%s\\n' \"$*\" >> \"$CURL_LOG\"\n"
                 "case \"$*\" in\n"
-                "  *'/repositories/docker/hosted/lingote'*) printf 404 ;;\n"
+                "  *'/service/rest/v1/repositories/'*) printf 404 ;;\n"
                 "esac\n"
             )
             curl.chmod(0o755)
@@ -186,6 +192,7 @@ class ContainerImageContractTest(unittest.TestCase):
                 "printf '%s\\n' \"$*\" >> \"$CURL_LOG\"\n"
                 "case \"$*\" in\n"
                 "  *'/repositories/docker/hosted/lingote'*) printf 200 ;;\n"
+                "  *'/service/rest/v1/repositories/'*) printf 404 ;;\n"
                 "esac\n"
             )
             curl.chmod(0o755)
@@ -200,7 +207,8 @@ class ContainerImageContractTest(unittest.TestCase):
             calls = call_log.read_text()
             self.assertIn("--request PUT", calls)
             self.assertIn("/service/rest/v1/repositories/docker/hosted/lingote", calls)
-            self.assertNotIn("--request POST", calls)
+            self.assertIn("--request POST", calls)
+            self.assertIn("/service/rest/v1/repositories/npm/proxy", calls)
 
     def test_workflow_publishes_only_from_manual_main_dispatch_with_valid_tag(self):
         self.assertTrue(WORKFLOW.is_file(), "container image workflow is missing")
