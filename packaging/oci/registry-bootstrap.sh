@@ -58,6 +58,56 @@ set_password "$NEXUS_ADMIN_PASSWORD"
 unset NEXUS_INITIAL_ADMIN_PASSWORD
 unset NEXUS_ADMIN_PASSWORD
 
+ensure_repository() {
+  api=$1
+  name=$2
+  url="$NEXUS_URL/service/rest/v1/repositories/$api/$name"
+  cat > "$password_file"
+  status=$(curl --netrc-file "$netrc" --silent --show-error --max-time 10 \
+    --output /dev/null --write-out '%{http_code}' "$url")
+  if [ "$status" = 404 ]; then
+    request --request POST --header 'Content-Type: application/json' \
+      --data-binary "@$password_file" "$NEXUS_URL/service/rest/v1/repositories/$api" >/dev/null
+  elif [ "$status" = 200 ]; then
+    request --request PUT --header 'Content-Type: application/json' \
+      --data-binary "@$password_file" "$url" >/dev/null
+  else
+    echo "could not read $name repository configuration (HTTP $status)" >&2
+    exit 1
+  fi
+}
+
+ensure_optional_repository() {
+  api=$1
+  name=$2
+  format=${api%%/*}
+  url="$NEXUS_URL/service/rest/v1/repositories/$api/$name"
+  create_url="$NEXUS_URL/service/rest/v1/repositories/$api"
+  cat > "$password_file"
+  status=$(curl --netrc-file "$netrc" --silent --show-error --max-time 10 \
+    --output /dev/null --write-out '%{http_code}' "$url")
+  if [ "$status" = 404 ]; then
+    status=$(curl --netrc-file "$netrc" --silent --show-error --max-time 10 \
+      --request POST --header 'Content-Type: application/json' \
+      --data-binary "@$password_file" --output /dev/null --write-out '%{http_code}' \
+      "$create_url")
+    if [ "$status" = 404 ]; then
+      echo "$format hosted repository recipe is unavailable; skipping"
+      return
+    fi
+    case "$status" in
+      200|201|202|204) return ;;
+      *) echo "could not create $name repository (HTTP $status)" >&2; exit 1 ;;
+    esac
+  elif [ "$status" = 200 ]; then
+    request --request PUT --header 'Content-Type: application/json' \
+      --data-binary "@$password_file" "$url" >/dev/null
+  else
+    echo "could not read $name repository configuration (HTTP $status)" >&2
+    exit 1
+  fi
+}
+
 # Keep unauthenticated clients out of both REST and Docker endpoints. The
 # project-scoped Forja users are the only credentials used for Docker clients.
 request --request PUT \
@@ -71,15 +121,7 @@ request --request PUT \
 }
 JSON
 
-repository_url="$NEXUS_URL/service/rest/v1/repositories/docker/hosted/lingote"
-status=$(curl --netrc-file "$netrc" --silent --show-error --max-time 10 \
-  --output /dev/null --write-out '%{http_code}' "$repository_url")
-
-if [ "$status" = 404 ]; then
-  request --request POST \
-    --header 'Content-Type: application/json' \
-    --data-binary @- \
-    "$NEXUS_URL/service/rest/v1/repositories/docker/hosted" >/dev/null <<'JSON'
+ensure_repository docker/hosted lingote <<'JSON'
 {
   "name": "lingote",
   "online": true,
@@ -95,29 +137,42 @@ if [ "$status" = 404 ]; then
   }
 }
 JSON
-elif [ "$status" = 200 ]; then
-  request --request PUT \
-    --header 'Content-Type: application/json' \
-    --data-binary @- \
-    "$repository_url" >/dev/null <<'JSON'
+ensure_optional_repository npm/proxy npm-proxy <<'JSON'
 {
-  "name": "lingote",
+  "name": "npm-proxy",
   "online": true,
-  "storage": {
-    "blobStoreName": "default",
-    "strictContentTypeValidation": true,
-    "writePolicy": "ALLOW"
-  },
-  "docker": {
-    "v1Enabled": false,
-    "forceBasicAuth": true,
-    "httpPort": 5000
-  }
+  "storage": { "blobStoreName": "default", "strictContentTypeValidation": true },
+  "proxy": { "remoteUrl": "https://registry.npmjs.org/", "contentMaxAge": 1440, "metadataMaxAge": 1440 },
+  "negativeCache": { "enabled": true, "timeToLive": 1440 },
+  "httpClient": { "blocked": false, "autoBlock": true },
+  "npm": { "removeNonCataloged": false }
 }
 JSON
-else
-  echo "could not read Docker repository configuration (HTTP $status)" >&2
-  exit 1
-fi
+ensure_optional_repository npm/group npm-public <<'JSON'
+{
+  "name": "npm-public",
+  "online": true,
+  "storage": { "blobStoreName": "default", "strictContentTypeValidation": true },
+  "group": { "memberNames": ["npm-proxy"] }
+}
+JSON
+ensure_optional_repository pypi/proxy pypi-proxy <<'JSON'
+{
+  "name": "pypi-proxy",
+  "online": true,
+  "storage": { "blobStoreName": "default", "strictContentTypeValidation": true },
+  "proxy": { "remoteUrl": "https://pypi.org/", "contentMaxAge": 1440, "metadataMaxAge": 1440 },
+  "negativeCache": { "enabled": true, "timeToLive": 1440 },
+  "httpClient": { "blocked": false, "autoBlock": true }
+}
+JSON
+ensure_optional_repository pypi/group pypi-public <<'JSON'
+{
+  "name": "pypi-public",
+  "online": true,
+  "storage": { "blobStoreName": "default", "strictContentTypeValidation": true },
+  "group": { "memberNames": ["pypi-proxy"] }
+}
+JSON
 
-echo 'Lingote Docker hosted repository is configured'
+echo 'Lingote registry bootstrap complete'
