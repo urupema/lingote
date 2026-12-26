@@ -210,15 +210,26 @@ public class DockerRegistryHandler
     if (append(uploads, id, payload).isEmpty()) {
       return uploadUnknown();
     }
+    DockerUploads.FinishedUpload finished;
     try {
-      Optional<DockerUploads.FinishedUpload> finished = uploads.finish(id, digest);
-      if (finished.isEmpty()) {
+      Optional<DockerUploads.FinishedUpload> result = uploads.finish(id, digest);
+      if (result.isEmpty()) {
+        uploads.cancel(id);
         return uploadUnknown();
       }
-      store.putBlob(name, digest, finished.get());
+      finished = result.get();
     }
     catch (IllegalArgumentException e) {
+      log.warn("Docker upload digest validation failed for repository {} upload {}: {}", name, id, e.getMessage());
+      uploads.cancel(id);
       return error(400, "DIGEST_INVALID", "provided digest did not match uploaded content");
+    }
+    try {
+      store.putBlob(name, digest, finished);
+    }
+    catch (IllegalArgumentException e) {
+      log.error("Docker blob storage rejected repository {} upload {} for digest {}", name, id, digest, e);
+      return error(400, "DIGEST_INVALID", "blob storage rejected uploaded content");
     }
     finally {
       uploads.cancel(id);

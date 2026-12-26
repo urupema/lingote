@@ -52,7 +52,8 @@
         </Arg>
         <Set name="host"><Property name="application-host" /></Set>
         <Set name="port"><Property name="lingote.docker.port" default="5000"/></Set>
-        <Set name="idleTimeout"><Property name="jetty.http.timeout" default="30000"/></Set>
+        <!-- Finalizing a large blob can take minutes while the registry ingests it from local storage. -->
+        <Set name="idleTimeout"><Property name="lingote.docker.http.timeout" default="1800000"/></Set>
       </New>
     </Arg>
   </Call>
