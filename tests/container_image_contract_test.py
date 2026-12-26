@@ -113,6 +113,41 @@ class ContainerImageContractTest(unittest.TestCase):
         self.assertIn("registry-bootstrap.sh", content)
         self.assertIn("target/image-context", content)
 
+    def test_compose_context_helper_rebuilds_a_stale_assembly(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            helper = root / "packaging/oci/prepare-compose-context.sh"
+            helper.parent.mkdir(parents=True)
+            helper.write_text(PREPARE_CONTEXT.read_text())
+            helper.chmod(0o755)
+            (helper.parent / "Dockerfile").write_text("FROM scratch\n")
+            (helper.parent / "registry-bootstrap.sh").write_text("#!/bin/sh\nexit 0\n")
+            assembly_dir = root / "assemblies/lingote-base-template/target"
+            assembly_dir.mkdir(parents=True)
+            archive = assembly_dir / "lingote-base-template-test.zip"
+            archive.write_bytes(b"stale assembly")
+            source = root / "plugins/example/src/main/java/Example.java"
+            source.parent.mkdir(parents=True)
+            source.write_text("newer source")
+            build_log = root / "build.log"
+            maven = root / "mvnw"
+            maven.write_text(
+                "#!/bin/sh\n"
+                "printf '%s\\n' \"$*\" > \"$BUILD_LOG\"\n"
+                "touch \"$ASSEMBLY_ARCHIVE\"\n"
+            )
+            maven.chmod(0o755)
+            env = os.environ | {
+                "ASSEMBLY_ARCHIVE": str(archive),
+                "BUILD_LOG": str(build_log),
+            }
+
+            result = subprocess.run([str(helper)], env=env, capture_output=True, text=True, check=False)
+
+            self.assertEqual(0, result.returncode, result.stderr)
+            self.assertTrue(build_log.exists(), "a newer Maven source must trigger assembly rebuild")
+            self.assertIn("-pl assemblies/lingote-base-template -am", build_log.read_text())
+
     def test_registry_bootstrap_is_bundled_for_the_cluster_job(self):
         self.assertTrue(BOOTSTRAP.is_file(), "registry bootstrap script is missing")
         dockerfile = DOCKERFILE.read_text()
