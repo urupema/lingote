@@ -39,6 +39,7 @@
     <module>lingote-repository-raw</module>
     <module>lingote-repository-docker</module>
     <module>lingote-repository-npm</module>
+    <module>lingote-repository-pypi</module>
     <module>lingote-script-plugin</module>
     <module>lingote-ssl-plugin</module>
     <module>lingote-task-log-cleanup</module>
@@ -193,6 +194,22 @@
       <dependency>
         <groupId>org.sonatype.nexus.plugins</groupId>
         <artifactId>lingote-repository-npm</artifactId>
+        <version>3.76.1-01</version>
+        <classifier>features</classifier>
+        <type>xml</type>
+      </dependency>
+
+      <!-- repository-pypi -->
+
+      <dependency>
+        <groupId>org.sonatype.nexus.plugins</groupId>
+        <artifactId>lingote-repository-pypi</artifactId>
+        <version>3.76.1-01</version>
+      </dependency>
+
+      <dependency>
+        <groupId>org.sonatype.nexus.plugins</groupId>
+        <artifactId>lingote-repository-pypi</artifactId>
         <version>3.76.1-01</version>
         <classifier>features</classifier>
         <type>xml</type>
