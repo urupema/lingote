@@ -170,6 +170,13 @@
 
     <dependency>
       <groupId>org.sonatype.nexus.plugins</groupId>
+      <artifactId>lingote-repository-pypi</artifactId>
+      <classifier>features</classifier>
+      <type>xml</type>
+    </dependency>
+
+    <dependency>
+      <groupId>org.sonatype.nexus.plugins</groupId>
       <artifactId>lingote-repository-maven</artifactId>
       <classifier>features</classifier>
       <type>xml</type>

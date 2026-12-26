@@ -83,10 +83,11 @@ docker compose ps
 The Compose service runs as UID/GID `200`, persists the complete data directory
 in the named volume `lingote-data`, publishes the REST service on port `8081`
 and maps Docker repository traffic to port `5000`. The bootstrap creates the
-Docker hosted repository. It also attempts to create the npm and PyPI proxy/group
-repositories when those format recipes are available, and skips those optional
-formats when the recipe is missing. The current assembly includes Docker, Maven,
-and Raw support. npm and PyPI repository modules are not included. The container
+Docker hosted repository. It also creates the `npm-proxy`/`npm-public` and
+`pypi-proxy`/`pypi-public` repositories when their recipes are installed. The
+assembly includes Docker, Maven, Raw, npm and PyPI support. PyPI supports
+hosted, proxy and group repositories, including `pip` installs from the Simple
+index. The legacy XML-RPC `pip search` endpoint is not provided. The container
 health check uses `/service/rest/v1/status`; graceful shutdown allows 120
 seconds.
 
