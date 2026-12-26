@@ -77,6 +77,37 @@ ensure_repository() {
   fi
 }
 
+ensure_optional_repository() {
+  api=$1
+  name=$2
+  format=${api%%/*}
+  url="$NEXUS_URL/service/rest/v1/repositories/$api/$name"
+  create_url="$NEXUS_URL/service/rest/v1/repositories/$api"
+  cat > "$password_file"
+  status=$(curl --netrc-file "$netrc" --silent --show-error --max-time 10 \
+    --output /dev/null --write-out '%{http_code}' "$url")
+  if [ "$status" = 404 ]; then
+    status=$(curl --netrc-file "$netrc" --silent --show-error --max-time 10 \
+      --request POST --header 'Content-Type: application/json' \
+      --data-binary "@$password_file" --output /dev/null --write-out '%{http_code}' \
+      "$create_url")
+    if [ "$status" = 404 ]; then
+      echo "$format hosted repository recipe is unavailable; skipping"
+      return
+    fi
+    case "$status" in
+      200|201|202|204) return ;;
+      *) echo "could not create $name repository (HTTP $status)" >&2; exit 1 ;;
+    esac
+  elif [ "$status" = 200 ]; then
+    request --request PUT --header 'Content-Type: application/json' \
+      --data-binary "@$password_file" "$url" >/dev/null
+  else
+    echo "could not read $name repository configuration (HTTP $status)" >&2
+    exit 1
+  fi
+}
+
 # Keep unauthenticated clients out of both REST and Docker endpoints. The
 # project-scoped Forja users are the only credentials used for Docker clients.
 request --request PUT \
@@ -106,7 +137,7 @@ ensure_repository docker/hosted lingote <<'JSON'
   }
 }
 JSON
-ensure_repository npm/proxy npm-proxy <<'JSON'
+ensure_optional_repository npm/proxy npm-proxy <<'JSON'
 {
   "name": "npm-proxy",
   "online": true,
@@ -117,7 +148,7 @@ ensure_repository npm/proxy npm-proxy <<'JSON'
   "npm": { "removeNonCataloged": false }
 }
 JSON
-ensure_repository npm/group npm-public <<'JSON'
+ensure_optional_repository npm/group npm-public <<'JSON'
 {
   "name": "npm-public",
   "online": true,
@@ -125,7 +156,7 @@ ensure_repository npm/group npm-public <<'JSON'
   "group": { "memberNames": ["npm-proxy"] }
 }
 JSON
-ensure_repository pypi/proxy pypi-proxy <<'JSON'
+ensure_optional_repository pypi/proxy pypi-proxy <<'JSON'
 {
   "name": "pypi-proxy",
   "online": true,
@@ -135,7 +166,7 @@ ensure_repository pypi/proxy pypi-proxy <<'JSON'
   "httpClient": { "blocked": false, "autoBlock": true }
 }
 JSON
-ensure_repository pypi/group pypi-public <<'JSON'
+ensure_optional_repository pypi/group pypi-public <<'JSON'
 {
   "name": "pypi-public",
   "online": true,
@@ -144,4 +175,4 @@ ensure_repository pypi/group pypi-public <<'JSON'
 }
 JSON
 
-echo 'Lingote Docker, npm and PyPI repositories are configured'
+echo 'Lingote registry bootstrap complete'

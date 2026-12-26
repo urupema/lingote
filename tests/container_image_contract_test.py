@@ -106,11 +106,11 @@ class ContainerImageContractTest(unittest.TestCase):
         self.assertNotIn("DockerToken", script)
         self.assertIn('"forceBasicAuth": true', script)
         self.assertIn('"httpPort": 5000', script)
-        self.assertIn('ensure_repository npm/proxy npm-proxy', script)
-        self.assertIn('ensure_repository npm/group npm-public', script)
+        self.assertIn('ensure_optional_repository npm/proxy npm-proxy', script)
+        self.assertIn('ensure_optional_repository npm/group npm-public', script)
         self.assertIn('https://registry.npmjs.org/', script)
-        self.assertIn('ensure_repository pypi/proxy pypi-proxy', script)
-        self.assertIn('ensure_repository pypi/group pypi-public', script)
+        self.assertIn('ensure_optional_repository pypi/proxy pypi-proxy', script)
+        self.assertIn('ensure_optional_repository pypi/group pypi-public', script)
         self.assertIn('https://pypi.org/', script)
         self.assertIn("/service/rest/v1/security/anonymous", script)
         self.assertIn('"enabled": false', script)
@@ -144,6 +144,55 @@ class ContainerImageContractTest(unittest.TestCase):
             self.assertIn("--request POST", calls)
             self.assertIn("/service/rest/v1/repositories/docker/hosted", calls)
             self.assertNotIn("/service/rest/v1/security/realms/active", calls)
+
+    def test_registry_bootstrap_skips_optional_formats_when_recipe_is_missing(self):
+        self.assertTrue(BOOTSTRAP.is_file(), "registry bootstrap script is missing")
+        with tempfile.TemporaryDirectory() as temporary:
+            tool_dir = Path(temporary) / "bin"
+            tool_dir.mkdir()
+            call_log = Path(temporary) / "curl.log"
+            curl = tool_dir / "curl"
+            curl.write_text(
+                "#!/bin/sh\n"
+                "printf '%s\\n' \"$*\" >> \"$CURL_LOG\"\n"
+                "case \"$*\" in\n"
+                "  *'/service/rest/v1/repositories/'*) printf 404 ;;\n"
+                "esac\n"
+            )
+            curl.chmod(0o755)
+            env = os.environ | {
+                "PATH": f"{tool_dir}:{os.environ['PATH']}",
+                "CURL_LOG": str(call_log),
+                "NEXUS_ADMIN_PASSWORD": "test-password-not-for-logs",
+            }
+            result = subprocess.run([str(BOOTSTRAP)], env=env, capture_output=True, text=True, check=False)
+
+            self.assertEqual(0, result.returncode, result.stderr)
+            self.assertIn("npm hosted repository recipe is unavailable; skipping", result.stdout)
+            self.assertIn("pypi hosted repository recipe is unavailable; skipping", result.stdout)
+
+    def test_registry_bootstrap_fails_on_bad_optional_repository_configuration(self):
+        self.assertTrue(BOOTSTRAP.is_file(), "registry bootstrap script is missing")
+        with tempfile.TemporaryDirectory() as temporary:
+            tool_dir = Path(temporary) / "bin"
+            tool_dir.mkdir()
+            curl = tool_dir / "curl"
+            curl.write_text(
+                "#!/bin/sh\n"
+                "case \"$*\" in\n"
+                "  *'--request POST'*'/repositories/npm/proxy'*) printf 400 ;;\n"
+                "  *'/service/rest/v1/repositories/'*) printf 404 ;;\n"
+                "esac\n"
+            )
+            curl.chmod(0o755)
+            env = os.environ | {
+                "PATH": f"{tool_dir}:{os.environ['PATH']}",
+                "NEXUS_ADMIN_PASSWORD": "test-password-not-for-logs",
+            }
+            result = subprocess.run([str(BOOTSTRAP)], env=env, capture_output=True, text=True, check=False)
+
+            self.assertNotEqual(0, result.returncode)
+            self.assertIn("could not create npm-proxy repository (HTTP 400)", result.stderr)
 
     def test_registry_bootstrap_requires_password_without_echoing_it(self):
         self.assertTrue(BOOTSTRAP.is_file(), "registry bootstrap script is missing")
