@@ -5,7 +5,28 @@ repo_root=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 assembly_dir="$repo_root/assemblies/lingote-base-template/target"
 context_dir="$repo_root/target/image-context"
 
-if ! find "$assembly_dir" -maxdepth 1 -type f -name 'lingote-base-template-*.zip' -print -quit 2>/dev/null | grep -q .; then
+set -- "$assembly_dir"/lingote-base-template-*.zip
+if [ -f "$1" ] && [ "$#" -gt 1 ]; then
+  echo "expected exactly one lingote-base-template ZIP in $assembly_dir" >&2
+  exit 1
+fi
+
+rebuild=false
+if [ ! -f "$1" ]; then
+  rebuild=true
+elif find \
+    "$repo_root/pom.xml" \
+    "$repo_root/buildsupport" \
+    "$repo_root/assemblies" \
+    "$repo_root/components" \
+    "$repo_root/plugins" \
+    "$repo_root/testsuite" \
+    "$repo_root/thirdparty-bundles" \
+    -path '*/target' -prune -o -type f -newer "$1" -print -quit 2>/dev/null | grep -q .; then
+  rebuild=true
+fi
+
+if [ "$rebuild" = true ]; then
   (
     cd "$repo_root"
     ./mvnw --batch-mode --no-transfer-progress install -Dpublic -DskipTests \
